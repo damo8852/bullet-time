@@ -11,7 +11,56 @@ static float speed = 1;      // clock rate (0 when paused)
 static int   lastMs = 0;     // wall clock at last tick
 
 // view settings
-static float azim = 35, elev = 20, dim = 10;    // orbit angles and zoom
+static float azim = 35, elev = 25, dim = 14;    // orbit angles and zoom
+
+// roof is 30x30 m, floor at y = 0, parapet 1 m tall and 0.3 m thick
+#define ROOF 15.0f
+#define WALL 0.3f
+#define PARA 1.0f
+
+// textures
+enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, NTEX };
+static const char *texFile[NTEX] = { "roof.bmp", "concrete.bmp", "brick.bmp", "metal.bmp", "louver.bmp" };
+static GLuint tex[NTEX];
+
+// load BMP to texture
+static GLuint loadBMP(const char *file) {
+    unsigned char h[54], *data, t;
+    int w, ht, n, i;
+    GLuint id;
+    FILE *f = fopen(file, "rb");
+    if (!f || fread(h, 1, 54, f) != 54 || h[0] != 'B' || h[1] != 'M' || h[28] != 24) {
+        fprintf(stderr, "cannot load %s (need 24-bit BMP)\n", file);
+        exit(1);
+    }
+    w = h[18] + 256*h[19];
+    ht = h[22] + 256*h[23];
+    n = w*ht*3; // stored low byte first
+    data = malloc(n);
+    fseek(f, h[10] + 256*h[11], SEEK_SET); // jump to pixels
+    if (!data || fread(data, 1, n, f) != (size_t)n) { fprintf(stderr, "%s is truncated\n", file); exit(1); }
+    fclose(f);
+    for (i = 0; i < n; i += 3) {
+        t = data[i]; data[i] = data[i+2]; data[i+2] = t; // BGR to RGB
+    }
+
+    glGenTextures(1, &id);
+    glBindTexture(GL_TEXTURE_2D, id);
+    gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, w, ht, GL_RGB, GL_UNSIGNED_BYTE, data); // upload with mipmaps
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    free(data);
+    return id;
+}
+
+static void use(int t) {
+    glBindTexture(GL_TEXTURE_2D, tex[t]);
+}
+
+static void colour(float r, float g, float b) {
+    GLfloat c[4] = { r, g, b, 1.0f };
+    glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE, c);
+}
 
 // surface of revolution, s wraps su times around, t - profile length
 static void revolve(const float *p, int np, int slices, float su, float tv) {
@@ -35,63 +84,215 @@ static void revolve(const float *p, int np, int slices, float su, float tv) {
     }
 }
 
-static void colour(float r, float g, float b) {
-    GLfloat c[4] = { r, g, b, 1.0f };
-    glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE, c);
+// open cylinder up the y axis
+static void cylinder(float r, float h, int slices) {
+    float p[] = { r,0, r,h };
+    revolve(p, 2, slices, 1, 1);
 }
 
-// ground split into tiles so lighting varies across it
-static void ground(void) {
-    int i, j, n = 40;
-    float s = 40.0f/n;
-    glNormal3f(0, 1, 0); // faces up
+static void ball(float r) {
+    float p[18];
+    int i;
+    for (i = 0; i <= 8; i++) { // half circle, bottom to top
+        float a = -PI/2 + PI*i/8;
+        p[2*i] = r*cosf(a); p[2*i+1] = r*sinf(a);
+    }
+    revolve(p, 9, 12, 1, 1);
+}
+
+// thin bar from (x0,z0) to (x1,z1) at height y
+static void bar(float x0, float z0, float x1, float z1, float y, float r) {
+    float dx = x1 - x0, dz = z1 - z0;
+    glPushMatrix();
+    glTranslatef(x0, y, z0);
+    glRotatef(atan2f(-dz, dx)*180/PI, 0, 1, 0); // face the far end
+    glRotatef(-90, 0, 0, 1); // lay y axis along x
+    cylinder(r, sqrtf(dx*dx + dz*dz), 8);
+    glPopMatrix();
+}
+
+// four side walls, texture repeats every s metres
+static void walls(float x0, float y0, float z0, float x1, float y1, float z1, float s) {
+    glBegin(GL_QUADS);
+    glNormal3f(0, 0, 1); // front
+    glTexCoord2f(x0/s, y0/s); glVertex3f(x0, y0, z1); glTexCoord2f(x1/s, y0/s); glVertex3f(x1, y0, z1);
+    glTexCoord2f(x1/s, y1/s); glVertex3f(x1, y1, z1); glTexCoord2f(x0/s, y1/s); glVertex3f(x0, y1, z1);
+    glNormal3f(0, 0, -1); // back
+    glTexCoord2f(x1/s, y0/s); glVertex3f(x1, y0, z0); glTexCoord2f(x0/s, y0/s); glVertex3f(x0, y0, z0);
+    glTexCoord2f(x0/s, y1/s); glVertex3f(x0, y1, z0); glTexCoord2f(x1/s, y1/s); glVertex3f(x1, y1, z0);
+    glNormal3f(1, 0, 0); // right
+    glTexCoord2f(z1/s, y0/s); glVertex3f(x1, y0, z1); glTexCoord2f(z0/s, y0/s); glVertex3f(x1, y0, z0);
+    glTexCoord2f(z0/s, y1/s); glVertex3f(x1, y1, z0); glTexCoord2f(z1/s, y1/s); glVertex3f(x1, y1, z1);
+    glNormal3f(-1, 0, 0); // left
+    glTexCoord2f(z0/s, y0/s); glVertex3f(x0, y0, z0); glTexCoord2f(z1/s, y0/s); glVertex3f(x0, y0, z1);
+    glTexCoord2f(z1/s, y1/s); glVertex3f(x0, y1, z1); glTexCoord2f(z0/s, y1/s); glVertex3f(x0, y1, z0);
+    glEnd();
+}
+
+// walls plus top and bottom
+static void box(float x0, float y0, float z0, float x1, float y1, float z1, float s) {
+    walls(x0, y0, z0, x1, y1, z1, s);
+    glBegin(GL_QUADS);
+    glNormal3f(0, 1, 0); // top
+    glTexCoord2f(x0/s, z0/s); glVertex3f(x0, y1, z0); glTexCoord2f(x0/s, z1/s); glVertex3f(x0, y1, z1);
+    glTexCoord2f(x1/s, z1/s); glVertex3f(x1, y1, z1); glTexCoord2f(x1/s, z0/s); glVertex3f(x1, y1, z0);
+    glNormal3f(0, -1, 0); // bottom
+    glTexCoord2f(x0/s, z0/s); glVertex3f(x0, y0, z0); glTexCoord2f(x1/s, z0/s); glVertex3f(x1, y0, z0);
+    glTexCoord2f(x1/s, z1/s); glVertex3f(x1, y0, z1); glTexCoord2f(x0/s, z1/s); glVertex3f(x0, y0, z1);
+    glEnd();
+}
+
+// tar floor in tiles so lighting varies across it
+static void floorTiles(void) {
+    int i, j, n = 30;
+    float e = ROOF - WALL, s = 2*e/n;
+    use(ROOFTEX);
+    glNormal3f(0, 1, 0);
     glBegin(GL_QUADS);
     for (i = 0; i < n; i++)
         for (j = 0; j < n; j++) {
-            float x = -20 + i*s, z = -20 + j*s;
-            float g = (i + j) % 2 ? 0.30f : 0.25f; // checker so motion is visible
-            GLfloat c[4] = { g, g, g, 1 };
-            glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE, c);
-            glVertex3f(x, 0, z); glVertex3f(x, 0, z+s);
-            glVertex3f(x+s, 0, z+s); glVertex3f(x+s, 0, z);
+            float x = -e + i*s, z = -e + j*s;
+            glTexCoord2f(x/4, z/4);         glVertex3f(x, 0, z);
+            glTexCoord2f(x/4, (z+s)/4);     glVertex3f(x, 0, z+s);
+            glTexCoord2f((x+s)/4, (z+s)/4); glVertex3f(x+s, 0, z+s);
+            glTexCoord2f((x+s)/4, z/4);     glVertex3f(x+s, 0, z);
         }
     glEnd();
 }
 
-static void label(float x, float y, float z, const char *s) {
-    glRasterPos3f(x, y, z);
-    while (*s) glutBitmapCharacter(GLUT_BITMAP_HELVETICA_12, *s++);
+// building sides, parapet, concrete cap and railing
+static void ledge(void) {
+    float r = ROOF, w = WALL, c = 0.05f, top = PARA + 0.1f, in = r - w/2;
+    int i, k, n = 15;
+    use(BRICK);
+    walls(-r, -40, -r, r, 0, r, 0.8f); // facade dropping to the street
+    box(-r, 0, -r, r, PARA, -r+w, 0.8f); // parapet, four sides
+    box(-r, 0, r-w, r, PARA, r, 0.8f);
+    box(-r, 0, -r+w, -r+w, PARA, r-w, 0.8f);
+    box(r-w, 0, -r+w, r, PARA, r-w, 0.8f);
+    use(CONCRETE);
+    box(-r-c, PARA, -r-c, r+c, top, -r+w+c, 2); // cap overhangs a little
+    box(-r-c, PARA, r-w-c, r+c, top, r+c, 2);
+    box(-r-c, PARA, -r+w+c, -r+w+c, top, r-w-c, 2);
+    box(r-w-c, PARA, -r+w+c, r+c, top, r-w-c, 2);
+
+    use(METAL);
+    colour(0.5f, 0.5f, 0.55f);
+    for (k = 0; k < 4; k++) { // one side at a time, turned about y
+        glPushMatrix();
+        glRotatef(90*k, 0, 1, 0);
+        for (i = 0; i <= n; i++) { // posts
+            glPushMatrix();
+            glTranslatef(-in + 2*in*i/n, top, in);
+            cylinder(0.03f, 1.0f, 8);
+            glPopMatrix();
+        }
+        bar(-in, in, in, in, top + 0.5f, 0.025f); // mid rail
+        bar(-in, in, in, in, top + 1.0f, 0.035f); // hand rail
+        glPopMatrix();
+    }
+    colour(1, 1, 1);
 }
 
-// x red, y green, z blue
-static void axes(void) {
-    glDisable(GL_LIGHTING);
-    glBegin(GL_LINES);
-    glColor3f(1, 0, 0); glVertex3f(0, 0.01f, 0); glVertex3f(3, 0.01f, 0);
-    glColor3f(0, 1, 0); glVertex3f(0, 0.01f, 0); glVertex3f(0, 3, 0);
-    glColor3f(0, 0.4f, 1); glVertex3f(0, 0.01f, 0); glVertex3f(0, 0.01f, 3);
-    glEnd();
-    glColor3f(1, 1, 1);
-    label(3.1f, 0, 0, "X"); label(0, 3.1f, 0, "Y"); label(0, 0, 3.1f, "Z");
-    glEnable(GL_LIGHTING);
-}
-
-// spinning test pillar, angle comes straight from t so pause/rewind just work
-static void clockTest(void) {
-    static const float prof[] = { 0.6f,0, 0.6f,0.2f, 0.25f,0.3f, 0.25f,2.0f, 0.5f,2.2f, 0,2.4f };
+// louvred box with a fan housing on top
+static void acUnit(float x, float z, float rot) {
+    static const float grille[] = { 0.45f,0, 0,0 }; // flat disc facing up
     glPushMatrix();
-    glTranslatef(4, 0, -4);
-    glRotatef(45*t, 0, 1, 0); // 45 deg per scene second
-    glScalef(1, 1, 0.5f); // squashed so the spin is visible
-    colour(0.2f, 0.7f, 0.3f);
-    revolve(prof, 6, 32, 1, 1);
+    glTranslatef(x, 0, z);
+    glRotatef(rot, 0, 1, 0);
+    use(LOUVER);
+    box(-1.0f, 0.1f, -0.6f, 1.0f, 1.3f, 0.6f, 1.2f);
+    use(METAL);
+    colour(0.55f, 0.55f, 0.5f);
+    box(-1.05f, 0, -0.65f, 1.05f, 0.1f, 0.65f, 1); // skid
+    box(-1.05f, 1.3f, -0.65f, 1.05f, 1.38f, 0.65f, 1); // lid
+    glTranslatef(0.35f, 1.38f, 0);
+    cylinder(0.5f, 0.15f, 24); // fan shroud
+    glTranslatef(0, 0.12f, 0);
+    use(LOUVER);
+    colour(0.4f, 0.4f, 0.4f);
+    revolve(grille, 2, 24, 1, 3); // stripes along the radius become rings
+    colour(1, 1, 1);
     glPopMatrix();
+}
+
+// spinning turbine vent on a short pipe, angle from t
+static void turbine(float x, float z, float rate) {
+    static const float head[] = { 0.12f,0.5f, 0.28f,0.58f, 0.32f,0.75f, 0.24f,0.9f, 0,0.97f };
+    glPushMatrix();
+    glTranslatef(x, 0, z);
+    use(METAL);
+    colour(0.6f, 0.6f, 0.6f);
+    cylinder(0.12f, 0.5f, 12);
+    glRotatef(rate*t, 0, 1, 0);
+    glMatrixMode(GL_TEXTURE); // turn the brushed streaks upright to read as fins
+    glRotatef(90, 0, 0, 1);
+    glMatrixMode(GL_MODELVIEW);
+    revolve(head, 5, 24, 12, 1);
+    glMatrixMode(GL_TEXTURE);
+    glLoadIdentity();
+    glMatrixMode(GL_MODELVIEW);
+    colour(1, 1, 1);
+    glPopMatrix();
+}
+
+// mushroom cap vent
+static void vent(float x, float z) {
+    static const float prof[] = { 0.15f,0, 0.15f,0.6f, 0.4f,0.65f, 0.42f,0.72f, 0,0.85f };
+    glPushMatrix();
+    glTranslatef(x, 0, z);
+    use(METAL);
+    colour(0.45f, 0.45f, 0.42f);
+    revolve(prof, 5, 20, 2, 1);
+    colour(1, 1, 1);
+    glPopMatrix();
+}
+
+// mast with cross arms and a blinking warning light
+static void antenna(float x, float z, float h) {
+    float blink = t - 2*floorf(t/2) < 0.3f; // flash every 2 s, safe for negative t
+    GLfloat glow[] = { blink, 0, 0, 1 }, off[] = { 0, 0, 0, 1 };
+    glPushMatrix();
+    glTranslatef(x, 0, z);
+    use(METAL);
+    colour(0.5f, 0.5f, 0.5f);
+    cylinder(0.15f, 0.3f, 12); // base collar
+    cylinder(0.05f, h, 10);
+    bar(-0.8f, 0, 0.8f, 0, h - 1.5f, 0.025f);
+    bar(-0.5f, 0, 0.5f, 0, h - 0.8f, 0.025f);
+    bar(0, -0.5f, 0, 0.5f, h - 0.8f, 0.025f);
+    glDisable(GL_TEXTURE_2D);
+    colour(0.5f, 0.05f, 0.05f);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, glow);
+    glTranslatef(0, h, 0);
+    ball(0.1f);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, off);
+    glEnable(GL_TEXTURE_2D);
+    colour(1, 1, 1);
+    glPopMatrix();
+}
+
+static void rooftop(void) {
+    floorTiles();
+    ledge();
+    acUnit(-9, -10, 0);
+    acUnit(-5.5f, -10, 0);
+    acUnit(10, 7, 90);
+    turbine(-11, 4, 160);
+    turbine(-11, 6, 130);
+    turbine(6, -11, 145);
+    vent(3, 11);
+    vent(5, 12);
+    vent(-3, -12);
+    antenna(11.5f, -11.5f, 7);
+    antenna(-12, 11.5f, 5);
 }
 
 // clock and speed in the corner
 static void hud(void) {
     char buf[64];
     glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
     glDisable(GL_DEPTH_TEST);
     glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity();
     gluOrtho2D(0, glutGet(GLUT_WINDOW_WIDTH), 0, glutGet(GLUT_WINDOW_HEIGHT));
@@ -104,6 +305,7 @@ static void hud(void) {
     glMatrixMode(GL_PROJECTION); glPopMatrix();
     glMatrixMode(GL_MODELVIEW);
     glEnable(GL_DEPTH_TEST);
+    glEnable(GL_TEXTURE_2D);
     glEnable(GL_LIGHTING);
 }
 
@@ -125,9 +327,7 @@ static void draw(void) {
     gluLookAt(d*cosf(e)*sinf(a), d*sinf(e), d*cosf(e)*cosf(a), 0, 1, 0,  0, 1, 0);
     glLightfv(GL_LIGHT0, GL_POSITION, light); // fixed in world
 
-    ground();
-    axes();
-    clockTest();
+    rooftop();
     hud();
     glutSwapBuffers();
 }
@@ -153,7 +353,7 @@ static void keyboard(unsigned char key, int x, int y) {
     if (key == ' ') speed = speed ? 0 : 1; // pause / play
     if (key == '+' || key == '=') dim /= 1.1f;
     if (key == '-' || key == '_') dim *= 1.1f;
-    if (key == 'r') { azim = 35; elev = 20; dim = 10; t = 0; speed = 1; }
+    if (key == 'r') { azim = 35; elev = 25; dim = 14; t = 0; speed = 1; }
     if (key == 'q' || key == 27) exit(0);
     projection(); // zoom changed
 }
@@ -165,6 +365,7 @@ static void reshape(int w, int h) {
 
 int main(int argc, char **argv) {
     GLfloat amb[] = { 0.15f, 0.15f, 0.15f, 1 };
+    int i;
 
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
@@ -175,7 +376,11 @@ int main(int argc, char **argv) {
     glEnable(GL_LIGHTING);
     glEnable(GL_LIGHT0);
     glEnable(GL_NORMALIZE); // fix normals after scaling
+    glEnable(GL_TEXTURE_2D);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); // texture times lighting
     glLightModelfv(GL_LIGHT_MODEL_AMBIENT, amb);
+    colour(1, 1, 1);
+    for (i = 0; i < NTEX; i++) tex[i] = loadBMP(texFile[i]);
 
     glutDisplayFunc(draw);
     glutReshapeFunc(reshape);
