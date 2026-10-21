@@ -13,4 +13,10 @@ models, no GLU/GLUT objects.
 
 ## Controls
 
-TBD
+| Key           | Action                          |
+|---------------|---------------------------------|
+| Space         | Pause / play the scene clock    |
+| Arrow keys    | Orbit the view                  |
+| `+` / `-`     | Zoom in / out                   |
+| `r`           | Reset                           |
+| `q` or Esc    | Quit                            |
