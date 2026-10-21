@@ -10,5 +10,10 @@ endif
 final: final.c
 	$(CC) $(CFLAGS) -o final final.c $(LIBS)
 
+# regenerate the *.bmp textures
+textures: texgen.c
+	$(CC) $(CFLAGS) -o texgen texgen.c -lm
+	./texgen
+
 clean:
-	rm -f final final.exe
+	rm -f final final.exe texgen texgen.exe
