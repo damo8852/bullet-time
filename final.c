@@ -19,8 +19,8 @@ static float azim = 35, elev = 25, dim = 14;    // orbit angles and zoom
 #define PARA 1.0f
 
 // textures
-enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, NTEX };
-static const char *texFile[NTEX] = { "roof.bmp", "concrete.bmp", "brick.bmp", "metal.bmp", "louver.bmp" };
+enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, WOOD, NTEX };
+static const char *texFile[NTEX] = { "roof.bmp", "concrete.bmp", "brick.bmp", "metal.bmp", "louver.bmp", "wood.bmp" };
 static GLuint tex[NTEX];
 
 // load BMP to texture
@@ -100,14 +100,14 @@ static void ball(float r) {
     revolve(p, 9, 12, 1, 1);
 }
 
-// thin bar from (x0,z0) to (x1,z1) at height y
-static void bar(float x0, float z0, float x1, float z1, float y, float r) {
-    float dx = x1 - x0, dz = z1 - z0;
+// thin bar from (x0,y0,z0) to (x1,y1,z1)
+static void bar(float x0, float y0, float z0, float x1, float y1, float z1, float r) {
+    float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, h = sqrtf(dx*dx + dz*dz);
     glPushMatrix();
-    glTranslatef(x0, y, z0);
+    glTranslatef(x0, y0, z0);
     glRotatef(atan2f(-dz, dx)*180/PI, 0, 1, 0); // face the far end
-    glRotatef(-90, 0, 0, 1); // lay y axis along x
-    cylinder(r, sqrtf(dx*dx + dz*dz), 8);
+    glRotatef(atan2f(dy, h)*180/PI - 90, 0, 0, 1); // tip y axis down to the far end
+    cylinder(r, sqrtf(h*h + dy*dy), 8);
     glPopMatrix();
 }
 
@@ -187,8 +187,8 @@ static void ledge(void) {
             cylinder(0.03f, 1.0f, 8);
             glPopMatrix();
         }
-        bar(-in, in, in, in, top + 0.5f, 0.025f); // mid rail
-        bar(-in, in, in, in, top + 1.0f, 0.035f); // hand rail
+        bar(-in, top + 0.5f, in, in, top + 0.5f, in, 0.025f); // mid rail
+        bar(-in, top + 1.0f, in, in, top + 1.0f, in, 0.035f); // hand rail
         glPopMatrix();
     }
     colour(1, 1, 1);
@@ -258,9 +258,9 @@ static void antenna(float x, float z, float h) {
     colour(0.5f, 0.5f, 0.5f);
     cylinder(0.15f, 0.3f, 12); // base collar
     cylinder(0.05f, h, 10);
-    bar(-0.8f, 0, 0.8f, 0, h - 1.5f, 0.025f);
-    bar(-0.5f, 0, 0.5f, 0, h - 0.8f, 0.025f);
-    bar(0, -0.5f, 0, 0.5f, h - 0.8f, 0.025f);
+    bar(-0.8f, h - 1.5f, 0, 0.8f, h - 1.5f, 0, 0.025f);
+    bar(-0.5f, h - 0.8f, 0, 0.5f, h - 0.8f, 0, 0.025f);
+    bar(0, h - 0.8f, -0.5f, 0, h - 0.8f, 0.5f, 0.025f);
     glDisable(GL_TEXTURE_2D);
     colour(0.5f, 0.05f, 0.05f);
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, glow);
@@ -268,6 +268,55 @@ static void antenna(float x, float z, float h) {
     ball(0.1f);
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, off);
     glEnable(GL_TEXTURE_2D);
+    colour(1, 1, 1);
+    glPopMatrix();
+}
+
+// wooden tank with steel hoops and a tar cone roof on braced steel stilts
+static void waterTower(float x, float z, float r, float h, float legs) {
+    float tank[] = { 0,0, r,0, r,h }; // floor then staves
+    float roof[] = { r,h, r+0.15f,h, 0,h+0.7f*r }; // eave underside then cone
+    float hoop[] = { r,0, r+0.03f,0, r+0.03f,0.06f, r,0.06f };
+    float a = 0.75f*r; // legs at the corners of this square
+    int i;
+    glPushMatrix();
+    glTranslatef(x, 0, z);
+    use(METAL);
+    colour(0.35f, 0.33f, 0.3f);
+    for (i = 0; i < 4; i++) { // one face of the stand at a time
+        glPushMatrix();
+        glRotatef(90*i, 0, 1, 0);
+        glTranslatef(a, 0, a);
+        cylinder(0.08f, legs, 8);
+        glPopMatrix();
+        glPushMatrix();
+        glRotatef(90*i, 0, 1, 0);
+        bar(-a, 0.3f, a, a, legs/2, a, 0.03f); // X brace, lower half
+        bar(a, 0.3f, a, -a, legs/2, a, 0.03f);
+        bar(-a, legs/2, a, a, legs - 0.2f, a, 0.03f); // upper half
+        bar(a, legs/2, a, -a, legs - 0.2f, a, 0.03f);
+        bar(-a, legs/2, a, a, legs/2, a, 0.04f); // tie at mid height
+        glPopMatrix();
+    }
+    use(WOOD);
+    colour(1, 1, 1);
+    box(-r, legs, -r, r, legs + 0.15f, r, 1); // deck
+    glTranslatef(0, legs + 0.15f, 0);
+    revolve(tank, 3, 32, 4, 1/h);
+    use(METAL);
+    colour(0.3f, 0.28f, 0.26f);
+    for (i = 1; i < 6; i++) {
+        glPushMatrix();
+        glTranslatef(0, h*i/6, 0);
+        revolve(hoop, 4, 32, 4, 1);
+        glPopMatrix();
+    }
+    use(ROOFTEX);
+    colour(0.8f, 0.8f, 0.8f);
+    revolve(roof, 3, 32, 4, 0.5f);
+    use(METAL);
+    glTranslatef(0, h + 0.7f*r, 0);
+    ball(0.08f); // finial
     colour(1, 1, 1);
     glPopMatrix();
 }
@@ -286,6 +335,8 @@ static void rooftop(void) {
     vent(-3, -12);
     antenna(11.5f, -11.5f, 7);
     antenna(-12, 11.5f, 5);
+    waterTower(10, -3, 1.6f, 3.2f, 3.5f);
+    waterTower(-10, -1, 1.3f, 2.6f, 2.5f);
 }
 
 // clock and speed in the corner
@@ -319,7 +370,7 @@ static void projection(void) {
 
 static void draw(void) {
     float a = azim*PI/180, e = elev*PI/180, d = 2*dim;
-    GLfloat light[] = { 5, 12, 8, 1 };
+    GLfloat light[] = { 0.4f, 1, 0.3f, 0 }; // directional, overcast sky
 
     glClearColor(0.02f, 0.04f, 0.03f, 1);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -364,7 +415,7 @@ static void reshape(int w, int h) {
 }
 
 int main(int argc, char **argv) {
-    GLfloat amb[] = { 0.15f, 0.15f, 0.15f, 1 };
+    GLfloat amb[] = { 0.12f, 0.17f, 0.12f, 1 }, dif[] = { 0.55f, 0.7f, 0.55f, 1 }; // dim, green like the film
     int i;
 
     glutInit(&argc, argv);
@@ -379,6 +430,7 @@ int main(int argc, char **argv) {
     glEnable(GL_TEXTURE_2D);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); // texture times lighting
     glLightModelfv(GL_LIGHT_MODEL_AMBIENT, amb);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, dif);
     colour(1, 1, 1);
     for (i = 0; i < NTEX; i++) tex[i] = loadBMP(texFile[i]);
 
