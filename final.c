@@ -372,7 +372,7 @@ static void draw(void) {
     float a = azim*PI/180, e = elev*PI/180, d = 2*dim;
     GLfloat light[] = { 0.4f, 1, 0.3f, 0 }; // directional, overcast sky
 
-    glClearColor(0.02f, 0.04f, 0.03f, 1);
+    glClearColor(0.62f, 0.68f, 0.64f, 1); // overcast daytime sky
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glLoadIdentity();
     gluLookAt(d*cosf(e)*sinf(a), d*sinf(e), d*cosf(e)*cosf(a), 0, 1, 0,  0, 1, 0);
@@ -415,7 +415,7 @@ static void reshape(int w, int h) {
 }
 
 int main(int argc, char **argv) {
-    GLfloat amb[] = { 0.12f, 0.17f, 0.12f, 1 }, dif[] = { 0.55f, 0.7f, 0.55f, 1 }; // dim, green like the film
+    GLfloat amb[] = { 0.35f, 0.42f, 0.36f, 1 }, dif[] = { 0.8f, 0.92f, 0.82f, 1 }; // overcast day, green like the film
     int i;
 
     glutInit(&argc, argv);
