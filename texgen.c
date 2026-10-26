@@ -85,5 +85,13 @@ int main(void) {
         put(x, y, v+n, v+n, v*0.95f+n);
     }
     save("louver.bmp");
+
+    // weathered wood staves, 8 per tile, grain running up
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+        float v = 25*hash(x/16, 0, 8) - 12, g = 30*vnoise(x*8, y, 8) + 15*fbm(x, y, 4);
+        if (x%16 < 1) put(x, y, 35, 28, 22);
+        else put(x, y, 95+v+g, 72+v+g*0.8f, 52+v+g*0.6f);
+    }
+    save("wood.bmp");
     return 0;
 }
