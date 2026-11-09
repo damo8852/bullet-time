@@ -370,13 +370,17 @@ static void projection(void) {
 
 static void draw(void) {
     float a = azim*PI/180, e = elev*PI/180, d = 2*dim;
-    GLfloat light[] = { 0.4f, 1, 0.3f, 0 }; // directional, overcast sky
+    GLfloat key[] = { -0.5f, 1, 0.4f, 0 };    // directional, from the bright patch of sky
+    GLfloat fill[] = { 30, 12, -25, 1 };      // positional, cool light off the city; fades across the roof
+    GLfloat bounce[] = { 0, -1, 0, 0 };       // from below: light reflected up off the roof
 
-    glClearColor(0.62f, 0.68f, 0.64f, 1); // overcast daytime sky
+    glClearColor(0.56f, 0.67f, 0.56f, 1); // overcast daytime sky
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glLoadIdentity();
     gluLookAt(d*cosf(e)*sinf(a), d*sinf(e), d*cosf(e)*cosf(a), 0, 1, 0,  0, 1, 0);
-    glLightfv(GL_LIGHT0, GL_POSITION, light); // fixed in world
+    glLightfv(GL_LIGHT0, GL_POSITION, key); // all fixed in world
+    glLightfv(GL_LIGHT1, GL_POSITION, fill);
+    glLightfv(GL_LIGHT2, GL_POSITION, bounce);
 
     rooftop();
     hud();
@@ -415,7 +419,10 @@ static void reshape(int w, int h) {
 }
 
 int main(int argc, char **argv) {
-    GLfloat amb[] = { 0.35f, 0.42f, 0.36f, 1 }, dif[] = { 0.8f, 0.92f, 0.82f, 1 }; // overcast day, green like the film
+    // overcast day, green like the film: key, fill and bounce lights over a low ambient so forms read
+    GLfloat amb[] = { 0.07f, 0.11f, 0.07f, 1 };
+    GLfloat key[] = { 0.82f, 1.0f, 0.74f, 1 }, keySpec[] = { 0.6f, 0.7f, 0.58f, 1 };
+    GLfloat fill[] = { 0.2f, 0.32f, 0.26f, 1 }, bounce[] = { 0.1f, 0.13f, 0.09f, 1 };
     int i;
 
     glutInit(&argc, argv);
@@ -426,11 +433,19 @@ int main(int argc, char **argv) {
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_LIGHTING);
     glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHT1);
+    glEnable(GL_LIGHT2);
     glEnable(GL_NORMALIZE); // fix normals after scaling
     glEnable(GL_TEXTURE_2D);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); // texture times lighting
     glLightModelfv(GL_LIGHT_MODEL_AMBIENT, amb);
-    glLightfv(GL_LIGHT0, GL_DIFFUSE, dif);
+    glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, 1);
+    glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SEPARATE_SPECULAR_COLOR); // highlights not dimmed by textures
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, key);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, keySpec);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, fill);
+    glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, 0.02f);
+    glLightfv(GL_LIGHT2, GL_DIFFUSE, bounce);
     colour(1, 1, 1);
     for (i = 0; i < NTEX; i++) tex[i] = loadBMP(texFile[i]);
 
