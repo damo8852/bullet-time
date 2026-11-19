@@ -1,0 +1,46 @@
+// shared by every source file: includes, scene constants, and the functions each file provides
+#pragma once
+#include <GL/glut.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <ctype.h>
+
+#define PI 3.14159265f
+
+// roof is 30x30 m, floor at y = 0, parapet 1 m tall and 0.3 m thick
+#define ROOF 15.0f
+#define WALL 0.3f
+#define PARA 1.0f
+
+enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, WOOD, NTEX };
+extern GLuint tex[NTEX]; // final.c
+extern float t;          // scene clock, final.c
+
+// shapes.c
+GLuint loadBMP(const char *file);
+void use(int t);
+void colour(float r, float g, float b);
+void shine(float s, float e);
+void revolve(const float *p, int np, int slices, float su, float tv);
+void cylinder(float r, float h, int slices);
+void ball(float r);
+void blob(float x, float y, float z, float rx, float ry, float rz);
+void bar(float x0, float y0, float z0, float x1, float y1, float z1, float r);
+void walls(float x0, float y0, float z0, float x1, float y1, float z1, float s);
+void box(float x0, float y0, float z0, float x1, float y1, float z1, float s);
+
+// accessories.c
+void acUnit(float x, float z, float rot);
+void turbine(float x, float z, float rate);
+void vent(float x, float z);
+void antenna(float x, float z, float h);
+
+// water-tower.c
+void waterTower(float x, float z, float r, float h, float legs);
+
+// rooftop.c
+void rooftop(void);
+
+// neo.c
+void figure(float x, float z, float yaw);
