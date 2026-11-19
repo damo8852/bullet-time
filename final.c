@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <ctype.h>
 
 #define PI 3.14159265f
 
@@ -12,6 +13,10 @@ static int   lastMs = 0;     // wall clock at last tick
 
 // view settings
 static float azim = 35, elev = 25, dim = 14;    // orbit angles and zoom
+static int freeCam = 0;                         // 1: fly freely instead of orbiting
+static float cx, cy, cz, cyaw, cpitch;          // free camera position, heading and pitch in degrees
+static unsigned char held[512];                 // keys held down: ASCII, then 256 + GLUT special key
+static int mouseX, mouseY;                      // last drag position
 
 // roof is 30x30 m, floor at y = 0, parapet 1 m tall and 0.3 m thick
 #define ROOF 15.0f
@@ -63,19 +68,37 @@ static void colour(float r, float g, float b) {
 }
 
 // surface of revolution, s wraps su times around, t - profile length
+// outward normal (r, y) of profile segment k
+static void segNormal(const float *p, int k, float *n) {
+    float dr = p[(k+1)*2] - p[k*2], dy = p[(k+1)*2+1] - p[k*2+1], len = sqrtf(dr*dr + dy*dy);
+    n[0] = dy/len; n[1] = -dr/len;
+}
+
+// normal at profile point j where segment k meets segment m: shared if the bend is gentle, so curves shade smoothly
+static void pointNormal(const float *p, int np, int k, int m, float *n) {
+    float a[2], b[2];
+    segNormal(p, k, a);
+    n[0] = a[0]; n[1] = a[1];
+    if (m < 0 || m >= np - 1) return;
+    segNormal(p, m, b);
+    if (a[0]*b[0] + a[1]*b[1] > 0.7f) { n[0] += b[0]; n[1] += b[1]; } // under about 45 degrees
+}
+
 static void revolve(const float *p, int np, int slices, float su, float tv) {
     int i, k;
     float t0 = 0; // profile length
     for (k = 0; k < np - 1; k++) { // one strip per segment
         float dr = p[(k+1)*2] - p[k*2], dy = p[(k+1)*2+1] - p[k*2+1];
-        float len = sqrtf(dr*dr + dy*dy);
-        float nr = dy/len, ny = -dr/len; // outward normal segment
+        float len = sqrtf(dr*dr + dy*dy), n0[2], n1[2];
+        pointNormal(p, np, k, k - 1, n0); // lower end
+        pointNormal(p, np, k, k + 1, n1); // upper end
         glBegin(GL_QUAD_STRIP); // start band of quads
         for (i = 0; i <= slices; i++) {
             float a = 2*PI*i/slices, c = cosf(a), s = sinf(a);
-            glNormal3f(nr*c, ny, nr*s); // rotated to here
+            glNormal3f(n0[0]*c, n0[1], n0[0]*s); // rotated to here
             glTexCoord2f(su*i/slices, tv*t0); // texture coord
             glVertex3f(p[k*2]*c, p[k*2+1], p[k*2]*s); // lower corner
+            glNormal3f(n1[0]*c, n1[1], n1[0]*s);
             glTexCoord2f(su*i/slices, tv*(t0 + len));
             glVertex3f(p[(k+1)*2]*c, p[(k+1)*2+1], p[(k+1)*2]*s); // upper corner
         }
@@ -91,13 +114,22 @@ static void cylinder(float r, float h, int slices) {
 }
 
 static void ball(float r) {
-    float p[18];
+    float p[26];
     int i;
-    for (i = 0; i <= 8; i++) { // half circle, bottom to top
-        float a = -PI/2 + PI*i/8;
+    for (i = 0; i <= 12; i++) { // half circle, bottom to top
+        float a = -PI/2 + PI*i/12;
         p[2*i] = r*cosf(a); p[2*i+1] = r*sinf(a);
     }
-    revolve(p, 9, 12, 1, 1);
+    revolve(p, 13, 20, 1, 1);
+}
+
+// ellipsoid with radii rx, ry, rz centred at (x,y,z)
+static void blob(float x, float y, float z, float rx, float ry, float rz) {
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    glScalef(rx, ry, rz);
+    ball(1);
+    glPopMatrix();
 }
 
 // thin bar from (x0,y0,z0) to (x1,y1,z1)
@@ -339,6 +371,138 @@ static void rooftop(void) {
     waterTower(-10, -1, 1.3f, 2.6f, 2.5f);
 }
 
+// ---------------- figures ----------------
+
+#define THIGH 0.46f // limb lengths in metres, about 1.9 m tall overall
+#define SHIN  0.46f
+#define ANKLE 0.08f
+#define UARM  0.30f
+#define FARM  0.27f
+
+static void shine(float s, float e) {
+    GLfloat c[4] = { s, s, s, 1 };
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, c);
+    glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, e);
+}
+
+static void skin(void) {
+    colour(0.9f, 0.66f, 0.58f);
+    shine(0.12f, 12);
+}
+
+// dark leather
+static void clothes(void) {
+    colour(0.07f, 0.07f, 0.08f);
+    shine(0.4f, 28);
+}
+
+// tapered limb hanging down -y from a ball joint, slight muscle bulge
+static void limb(float r0, float r1, float len) {
+    float p[] = { r1,-len, (r0 + r1)*0.55f,-len*0.45f, r0,0 };
+    revolve(p, 3, 16, 1, 1);
+    ball(r0);
+}
+
+// solid of revolution flattened front to back
+static void squash(const float *prof, int n, float d) {
+    glPushMatrix();
+    glScalef(1, 1, d);
+    revolve(prof, n, 24, 1, 1);
+    glPopMatrix();
+}
+
+// leg hanging from the hip joint, sgn 1 left, -1 right
+static void leg(int sgn) {
+    glPushMatrix();
+    glTranslatef(sgn*0.1f, 0, 0);
+    clothes();
+    limb(0.085f, 0.06f, THIGH);
+    glTranslatef(0, -THIGH, 0);
+    limb(0.06f, 0.045f, SHIN);
+    glTranslatef(0, -SHIN, 0);
+    colour(0.04f, 0.04f, 0.04f); // shoe
+    shine(0.5f, 40);
+    blob(0, -0.035f, 0.05f, 0.052f, 0.042f, 0.14f);
+    box(-0.05f, -0.08f, -0.07f, 0.05f, -0.06f, 0.18f, 1); // sole
+    glPopMatrix();
+}
+
+// arm from the shoulder, hanging slightly out with a soft elbow
+static void arm(int sgn) {
+    glPushMatrix();
+    glTranslatef(sgn*0.2f, 0.27f, 0);
+    glRotatef(sgn*10, 0, 0, 1);
+    glRotatef(6, 1, 0, 0);   // upper arm swings slightly back
+    clothes();
+    limb(0.06f, 0.046f, UARM);
+    glTranslatef(0, -UARM, 0);
+    glRotatef(-22, 1, 0, 0); // elbow bent forward, relaxed
+    glRotatef(-sgn*20, 0, 1, 0); // forearm turns so the palm faces the thigh
+    limb(0.048f, 0.04f, FARM);
+    glTranslatef(0, -FARM, 0);
+    skin();
+    blob(0, -0.075f, 0.005f, 0.022f, 0.075f, 0.045f); // palm and fingers
+    blob(0, -0.04f, 0.045f, 0.014f, 0.03f, 0.014f);   // thumb
+    glPopMatrix();
+}
+
+static void head(void) {
+    static const float cap[] = { 1,0, 0.92f,0.38f, 0.7f,0.71f, 0.38f,0.92f, 0,1 }; // equator to crown
+    static const float neck[] = { 0.047f,-0.03f, 0.044f,0.09f };
+    int s;
+    glPushMatrix();
+    glTranslatef(0, 0.33f, 0);
+    skin();
+    revolve(neck, 2, 16, 1, 1);
+    glTranslatef(0, 0.035f, 0.012f);
+    blob(0, 0.12f, 0, 0.078f, 0.112f, 0.096f);       // skull
+    blob(0, 0.075f, 0.024f, 0.055f, 0.05f, 0.062f);  // jaw
+    blob(0, 0.105f, 0.098f, 0.012f, 0.024f, 0.016f); // nose
+    for (s = -1; s <= 1; s += 2) blob(s*0.077f, 0.11f, -0.005f, 0.012f, 0.028f, 0.02f); // ears
+    colour(0.05f, 0.04f, 0.035f); // short hair: a cap tilted so it sits high at the front, low at the nape
+    shine(0.25f, 20);
+    glPushMatrix();
+    glTranslatef(0, 0.13f, -0.006f);
+    glRotatef(-20, 1, 0, 0);
+    glScalef(0.088f, 0.125f, 0.108f);
+    revolve(cap, 5, 20, 1, 1);
+    glPopMatrix();
+    colour(0.02f, 0.02f, 0.02f); // sunglasses: two wide lenses, a bridge, and arms back to the ears
+    shine(0.9f, 80);
+    for (s = -1; s <= 1; s += 2) {
+        blob(s*0.035f, 0.122f, 0.098f, 0.027f, 0.016f, 0.007f);
+        bar(s*0.06f, 0.124f, 0.09f, s*0.079f, 0.122f, 0, 0.003f); // arm back to the ear
+    }
+    bar(-0.012f, 0.126f, 0.104f, 0.012f, 0.126f, 0.104f, 0.003f); // bridge
+    glPopMatrix();
+}
+
+// standing figure, feet on the roof at (x,z), facing yaw degrees (0 faces +z)
+static void figure(float x, float z, float yaw) {
+    static const float hips[] = { 0,-0.1f, 0.13f,-0.08f, 0.175f,0, 0.168f,0.13f };
+    static const float belly[] = { 0.16f,-0.03f, 0.155f,0.1f, 0.17f,0.2f };
+    static const float chest[] = { 0.165f,-0.03f, 0.19f,0.1f, 0.2f,0.21f, 0.18f,0.28f, 0.1f,0.335f, 0.06f,0.35f };
+    glDisable(GL_TEXTURE_2D);
+    glPushMatrix();
+    glTranslatef(x, ANKLE + SHIN + THIGH, z); // hip joints
+    glRotatef(yaw, 0, 1, 0);
+    leg(1);
+    leg(-1);
+    clothes();
+    squash(hips, 4, 0.68f);
+    glTranslatef(0, 0.1f, 0); // waist
+    squash(belly, 3, 0.62f);
+    glTranslatef(0, 0.18f, 0); // base of the chest
+    squash(chest, 6, 0.6f);
+    arm(1);
+    arm(-1);
+    head();
+    glPopMatrix();
+    shine(0, 1);
+    colour(1, 1, 1);
+    glEnable(GL_TEXTURE_2D);
+}
+
 // clock and speed in the corner
 static void hud(void) {
     char buf[64];
@@ -348,7 +512,7 @@ static void hud(void) {
     glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity();
     gluOrtho2D(0, glutGet(GLUT_WINDOW_WIDTH), 0, glutGet(GLUT_WINDOW_HEIGHT));
     glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
-    snprintf(buf, sizeof buf, "t = %.2f  %s", t, speed ? "playing" : "PAUSED");
+    snprintf(buf, sizeof buf, "t = %.2f  %s  %s", t, speed ? "playing" : "PAUSED", freeCam ? "free camera" : "orbit");
     glColor3f(0.4f, 1, 0.4f);
     glRasterPos2i(10, 10);
     for (char *c = buf; *c; c++) glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, *c);
@@ -364,7 +528,7 @@ static void projection(void) {
     float aspect = (float)glutGet(GLUT_WINDOW_WIDTH) / glutGet(GLUT_WINDOW_HEIGHT);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    gluPerspective(55, aspect, dim/20, 4*dim + 100);
+    gluPerspective(55, aspect, freeCam ? 0.05f : dim/20, 4*dim + 100); // free camera gets close to things
     glMatrixMode(GL_MODELVIEW);
 }
 
@@ -377,40 +541,81 @@ static void draw(void) {
     glClearColor(0.56f, 0.67f, 0.56f, 1); // overcast daytime sky
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glLoadIdentity();
-    gluLookAt(d*cosf(e)*sinf(a), d*sinf(e), d*cosf(e)*cosf(a), 0, 1, 0,  0, 1, 0);
+    if (freeCam) {
+        float y = cyaw*PI/180, p = cpitch*PI/180;
+        gluLookAt(cx, cy, cz, cx + cosf(p)*sinf(y), cy + sinf(p), cz - cosf(p)*cosf(y),  0, 1, 0);
+    } else
+        gluLookAt(d*cosf(e)*sinf(a), d*sinf(e), d*cosf(e)*cosf(a), 0, 1, 0,  0, 1, 0);
     glLightfv(GL_LIGHT0, GL_POSITION, key); // all fixed in world
     glLightfv(GL_LIGHT1, GL_POSITION, fill);
     glLightfv(GL_LIGHT2, GL_POSITION, bounce);
 
     rooftop();
+    figure(4, 0, -90); // Neo, facing where the agent will stand
     hud();
     glutSwapBuffers();
 }
 
-// advance the clock by real elapsed time times speed
+static void clampPitch(float *p) {
+    if (*p > 85) *p = 85; // gluLookAt needs up != view
+    if (*p < -85) *p = -85;
+}
+
+// start the free camera where the orbit camera is, looking at the same spot
+static void enterFree(void) {
+    float a = azim*PI/180, e = elev*PI/180, d = 2*dim;
+    cx = d*cosf(e)*sinf(a); cy = d*sinf(e); cz = d*cosf(e)*cosf(a);
+    cyaw = atan2f(-cx, cz)*180/PI;
+    cpitch = atan2f(1 - cy, sqrtf(cx*cx + cz*cz))*180/PI;
+}
+
+// advance the clock by real elapsed time times speed, and move the camera by held keys
 static void idle(void) {
     int ms = glutGet(GLUT_ELAPSED_TIME);
-    t += speed*(ms - lastMs)/1000.0f;
+    float dt = (ms - lastMs)/1000.0f, turn = 90*dt;
+    float lr = held[256+GLUT_KEY_RIGHT] - held[256+GLUT_KEY_LEFT], ud = held[256+GLUT_KEY_UP] - held[256+GLUT_KEY_DOWN];
+    t += speed*dt;
     lastMs = ms;
+    if (freeCam) { // arrows look, WASD walk, E/C rise and sink
+        float y = cyaw*PI/180, step = 3*dt;
+        float fw = held['w'] - held['s'], side = held['d'] - held['a'], up = held['e'] - held['c'];
+        cyaw += lr*turn;
+        cpitch += ud*turn;
+        clampPitch(&cpitch);
+        cx += step*(fw*sinf(y) + side*cosf(y));
+        cz += step*(-fw*cosf(y) + side*sinf(y));
+        cy += step*up;
+    } else {
+        azim += lr*turn;
+        elev += ud*turn;
+        clampPitch(&elev);
+    }
     glutPostRedisplay();
 }
 
-static void special(int key, int x, int y) {
-    if (key == GLUT_KEY_LEFT)  azim -= 4;
-    if (key == GLUT_KEY_RIGHT) azim += 4;
-    if (key == GLUT_KEY_UP)    elev += 3;
-    if (key == GLUT_KEY_DOWN)  elev -= 3;
-    if (elev > 85) elev = 85; // gluLookAt needs up != view
-    if (elev < -85) elev = -85;
-}
+static void special(int key, int x, int y) { held[256 + key] = 1; }
+static void specialUp(int key, int x, int y) { held[256 + key] = 0; }
+static void keyUp(unsigned char key, int x, int y) { held[tolower(key)] = 0; }
 
 static void keyboard(unsigned char key, int x, int y) {
+    key = tolower(key);
+    held[key] = 1;
     if (key == ' ') speed = speed ? 0 : 1; // pause / play
     if (key == '+' || key == '=') dim /= 1.1f;
     if (key == '-' || key == '_') dim *= 1.1f;
-    if (key == 'r') { azim = 35; elev = 25; dim = 14; t = 0; speed = 1; }
+    if (key == 'f') { freeCam = !freeCam; if (freeCam) enterFree(); }
+    if (key == 'r') { azim = 35; elev = 25; dim = 14; t = 0; speed = 1; freeCam = 0; }
     if (key == 'q' || key == 27) exit(0);
-    projection(); // zoom changed
+    projection(); // zoom or camera mode changed
+}
+
+// drag with the mouse to look around (free) or orbit
+static void mouse(int button, int state, int x, int y) { mouseX = x; mouseY = y; }
+static void motion(int x, int y) {
+    float dx = 0.3f*(x - mouseX), dy = 0.3f*(y - mouseY);
+    if (freeCam) { cyaw += dx; cpitch -= dy; clampPitch(&cpitch); }
+    else { azim -= dx; elev += dy; clampPitch(&elev); }
+    mouseX = x; mouseY = y;
 }
 
 static void reshape(int w, int h) {
@@ -452,7 +657,12 @@ int main(int argc, char **argv) {
     glutDisplayFunc(draw);
     glutReshapeFunc(reshape);
     glutSpecialFunc(special);
+    glutSpecialUpFunc(specialUp);
     glutKeyboardFunc(keyboard);
+    glutKeyboardUpFunc(keyUp);
+    glutMouseFunc(mouse);
+    glutMotionFunc(motion);
+    glutIgnoreKeyRepeat(1); // movement comes from held keys
     glutIdleFunc(idle);
     lastMs = glutGet(GLUT_ELAPSED_TIME);
     glutMainLoop();
