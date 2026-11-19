@@ -11,10 +11,5 @@ endif
 final: $(SRC) bullet.h
 	$(CC) $(CFLAGS) -o final $(SRC) $(LIBS)
 
-# regenerate the *.bmp textures
-textures: texgen.c
-	$(CC) $(CFLAGS) -o texgen texgen.c -lm
-	./texgen
-
 clean:
-	rm -f final final.exe texgen texgen.exe
+	rm -f final final.exe
