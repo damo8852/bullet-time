@@ -6,6 +6,12 @@
 #define ANKLE 0.08f
 #define UARM  0.30f
 #define FARM  0.27f
+#define HIP   0.1f  // hip joint, out from the middle
+#define WAIST 0.1f  // hips to waist
+#define CHEST 0.18f // waist to the base of the chest
+#define SHOULDER_X 0.2f  // shoulder joint, out from the middle
+#define SHOULDER_Y 0.27f // shoulder joint, up from the base of the chest
+#define NECK  0.33f // base of the neck, up from the base of the chest
 
 // skin material
 static void skin(void) {
@@ -36,12 +42,13 @@ static void squash(const float *prof, int n, float d) {
 
 // leg hanging from the hip joint, sgn 1 left, -1 right
 static void leg(int sgn) {
+    float hip = 0.085f, knee = 0.06f, ankle = 0.045f; // limb thickness at each joint
     glPushMatrix(); // save current transform
-    glTranslatef(sgn*0.1f, 0, 0); // out to this hip
+    glTranslatef(sgn*HIP, 0, 0); // out to this hip
     clothes();
-    limb(0.085f, 0.06f, THIGH); // thigh
+    limb(hip, knee, THIGH); // thigh
     glTranslatef(0, -THIGH, 0); // down to the knee
-    limb(0.06f, 0.045f, SHIN); // shin
+    limb(knee, ankle, SHIN); // shin
     glTranslatef(0, -SHIN, 0); // down to the ankle
     colour(0.04f, 0.04f, 0.04f); // shoe
     shine(0.5f, 40);
@@ -52,16 +59,19 @@ static void leg(int sgn) {
 
 // arm from the shoulder, hanging slightly out with a relaxed elbow
 static void arm(int sgn) {
+    float shoulder = 0.06f, elbow = 0.048f, wrist = 0.04f; // limb thickness at each joint
+    float out = 10, back = 6;   // shoulder angles: away from the body, and swung back
+    float bend = 22, turn = 20; // elbow angles: bent forward, and forearm twisted in
     glPushMatrix(); // save current transform
-    glTranslatef(sgn*0.2f, 0.27f, 0); // out to this shoulder
-    glRotatef(sgn*10, 0, 0, 1); // hang slightly away from the body
-    glRotatef(6, 1, 0, 0); // upper arm swings slightly back
+    glTranslatef(sgn*SHOULDER_X, SHOULDER_Y, 0); // out to this shoulder
+    glRotatef(sgn*out, 0, 0, 1); // hang slightly away from the body
+    glRotatef(back, 1, 0, 0); // upper arm swings slightly back
     clothes();
-    limb(0.06f, 0.046f, UARM); // upper arm
+    limb(shoulder, elbow - 0.002f, UARM); // upper arm, tucked just inside the forearm
     glTranslatef(0, -UARM, 0); // down to the elbow
-    glRotatef(-22, 1, 0, 0); // elbow bent forward
-    glRotatef(-sgn*20, 0, 1, 0); // forearm turns so the palm faces the thigh
-    limb(0.048f, 0.04f, FARM); // forearm
+    glRotatef(-bend, 1, 0, 0); // elbow bent forward
+    glRotatef(-sgn*turn, 0, 1, 0); // forearm turns so the palm faces the thigh
+    limb(elbow, wrist, FARM); // forearm
     glTranslatef(0, -FARM, 0); // down to the wrist
     skin();
     blob(0, -0.075f, 0.005f, 0.022f, 0.075f, 0.045f); // palm and fingers
@@ -75,7 +85,7 @@ static void head(void) {
     static const float neck[] = { 0.047f,-0.03f, 0.044f,0.09f };
     int s;
     glPushMatrix(); // save current transform
-    glTranslatef(0, 0.33f, 0); // up to the base of the neck
+    glTranslatef(0, NECK, 0); // up to the base of the neck
     skin();
     revolve(neck, 2, 16, 1, 1);
     glTranslatef(0, 0.035f, 0.012f); // up and a little forward to the head
@@ -115,15 +125,15 @@ void figure(float x, float z, float yaw) {
     leg(-1);
     clothes();
     squash(hips, 4, 0.68f);
-    glTranslatef(0, 0.1f, 0); // up to the waist
+    glTranslatef(0, WAIST, 0); // up to the waist
     squash(belly, 3, 0.62f);
-    glTranslatef(0, 0.18f, 0); // up to the base of the chest
+    glTranslatef(0, CHEST, 0); // up to the base of the chest
     squash(chest, 6, 0.6f);
     arm(1);
     arm(-1);
     head();
     glPopMatrix(); // restore transform
     shine(0, 1); // no highlights for the rest of the scene
-    colour(1, 1, 1);
+    noTint();
     glEnable(GL_TEXTURE_2D);
 }

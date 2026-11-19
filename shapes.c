@@ -47,6 +47,11 @@ void colour(float r, float g, float b) {
     glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE, c);
 }
 
+// back to white, so textures show their own colours
+void noTint(void) {
+    colour(1, 1, 1);
+}
+
 // set highlight strength s and sharpness e
 void shine(float s, float e) {
     GLfloat c[4] = { s, s, s, 1 };
@@ -108,16 +113,18 @@ void cylinder(float r, float h, int slices) {
     revolve(p, 2, slices, 1, 1);
 }
 
+#define STEPS 12 // points around the half circle of a ball
+
 // sphere of radius r: a half circle profile spun around
 void ball(float r) {
-    float p[26];
+    float p[2*(STEPS+1)];
     int i;
-    for (i = 0; i <= 12; i++) { // half circle, bottom to top
-        float a = -PI/2 + PI*i/12;
+    for (i = 0; i <= STEPS; i++) { // half circle, bottom to top
+        float a = -PI/2 + PI*i/STEPS;
         p[2*i] = r*cosf(a);
         p[2*i+1] = r*sinf(a);
     }
-    revolve(p, 13, 20, 1, 1);
+    revolve(p, STEPS+1, 20, 1, 1);
 }
 
 // ellipsoid with radii rx, ry, rz centred at (x,y,z)
