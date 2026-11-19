@@ -10,8 +10,19 @@ static int lastMs = 0;   // wall clock at the last tick, in milliseconds
 static const char *texFile[NTEX] = { "roof.bmp", "concrete.bmp", "brick.bmp", "metal.bmp", "louver.bmp", "wood.bmp" };
 GLuint tex[NTEX];
 
+// starting view, also used by the reset key
+#define AZIM0 35 // orbit angle around the roof, degrees
+#define ELEV0 25 // orbit angle above the roof, degrees
+#define DIM0  14 // orbit distance is twice this
+
+// camera speeds
+#define TURN 90      // arrow keys turn this many degrees per second
+#define WALK 3       // free camera moves this many metres per second
+#define DRAG 0.3f    // mouse drag turns this many degrees per pixel
+#define MAXPITCH 85  // never look straight up or down: gluLookAt breaks along the up vector
+
 // view settings
-static float azim = 35, elev = 25, dim = 14; // orbit angles and zoom
+static float azim = AZIM0, elev = ELEV0, dim = DIM0; // orbit angles and zoom
 static int freeCam = 0;                      // 1: fly freely instead of orbiting
 static float cx, cy, cz, cyaw, cpitch;       // free camera position, heading and pitch in degrees
 static unsigned char held[512];              // 1 while a key is held: normal keys at their ASCII code, arrows at 256 + code
@@ -78,10 +89,10 @@ static void draw(void) {
     glutSwapBuffers(); // show the finished frame
 }
 
-// keep a pitch angle short of straight up or down (gluLookAt breaks when looking along the up vector)
+// keep a pitch angle short of straight up or down
 static void clampPitch(float *p) {
-    if (*p > 85) *p = 85;
-    if (*p < -85) *p = -85;
+    if (*p > MAXPITCH) *p = MAXPITCH;
+    if (*p < -MAXPITCH) *p = -MAXPITCH;
 }
 
 // start the free camera where the orbit camera is, looking at the same spot
@@ -98,13 +109,13 @@ static void enterFree(void) {
 static void idle(void) {
     int ms = glutGet(GLUT_ELAPSED_TIME);
     float dt = (ms - lastMs)/1000.0f; // seconds since last frame
-    float turn = 90*dt; // turn 90 degrees per second
+    float turn = TURN*dt; // degrees to turn this frame
     float lr = held[256+GLUT_KEY_RIGHT] - held[256+GLUT_KEY_LEFT]; // -1, 0 or 1
     float ud = held[256+GLUT_KEY_UP] - held[256+GLUT_KEY_DOWN];
     t += speed*dt;
     lastMs = ms;
     if (freeCam) { // arrows look, WASD walk, E/C rise and sink
-        float y = cyaw*PI/180, step = 3*dt; // walk 3 metres per second
+        float y = cyaw*PI/180, step = WALK*dt; // metres to move this frame
         float fw = held['w'] - held['s'], side = held['d'] - held['a'], up = held['e'] - held['c'];
         cyaw += lr*turn;
         cpitch += ud*turn;
@@ -138,7 +149,7 @@ static void keyboard(unsigned char key, int x, int y) {
         freeCam = !freeCam;
         if (freeCam) enterFree();
     }
-    if (key == 'r') { azim = 35; elev = 25; dim = 14; t = 0; speed = 1; freeCam = 0; }
+    if (key == 'r') { azim = AZIM0; elev = ELEV0; dim = DIM0; t = 0; speed = 1; freeCam = 0; }
     if (key == 'q' || key == 27) exit(0);
     projection(); // zoom or camera mode changed
 }
@@ -151,7 +162,7 @@ static void mouse(int button, int state, int x, int y) {
 
 // mouse dragged: look around (free camera) or orbit
 static void motion(int x, int y) {
-    float dx = 0.3f*(x - mouseX), dy = 0.3f*(y - mouseY); // 0.3 degrees per pixel
+    float dx = DRAG*(x - mouseX), dy = DRAG*(y - mouseY);
     if (freeCam) {
         cyaw += dx;
         cpitch -= dy;
@@ -199,7 +210,7 @@ int main(int argc, char **argv) {
     glLightfv(GL_LIGHT1, GL_DIFFUSE, fill);
     glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, 0.02f); // fill fades with distance
     glLightfv(GL_LIGHT2, GL_DIFFUSE, bounce);
-    colour(1, 1, 1);
+    noTint(); // start with no tint
     for (i = 0; i < NTEX; i++) tex[i] = loadBMP(texFile[i]);
 
     glutDisplayFunc(draw); // callback: draw frame

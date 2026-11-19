@@ -21,6 +21,7 @@ extern float t;          // scene clock, final.c
 GLuint loadBMP(const char *file);
 void use(int t);
 void colour(float r, float g, float b);
+void noTint(void);
 void shine(float s, float e);
 void revolve(const float *p, int np, int slices, float su, float tv);
 void cylinder(float r, float h, int slices);

@@ -3,32 +3,37 @@
 
 // tar floor, split into tiles so the lighting varies across it
 static void floorTiles(void) {
-    int i, j, n = 30;
+    int i, j, n = 30;                 // n by n tiles
     float e = ROOF - WALL, s = 2*e/n; // floor edge and tile size
+    float rep = 4;                    // texture repeats every 4 metres
     use(ROOFTEX);
     glNormal3f(0, 1, 0); // floor faces upward
     glBegin(GL_QUADS); // start the tiles
     for (i = 0; i < n; i++)
         for (j = 0; j < n; j++) {
             float x = -e + i*s, z = -e + j*s;
-            glTexCoord2f(x/4, z/4);         glVertex3f(x, 0, z);
-            glTexCoord2f(x/4, (z+s)/4);     glVertex3f(x, 0, z+s);
-            glTexCoord2f((x+s)/4, (z+s)/4); glVertex3f(x+s, 0, z+s);
-            glTexCoord2f((x+s)/4, z/4);     glVertex3f(x+s, 0, z);
+            glTexCoord2f(x/rep, z/rep);         glVertex3f(x, 0, z);
+            glTexCoord2f(x/rep, (z+s)/rep);     glVertex3f(x, 0, z+s);
+            glTexCoord2f((x+s)/rep, (z+s)/rep); glVertex3f(x+s, 0, z+s);
+            glTexCoord2f((x+s)/rep, z/rep);     glVertex3f(x+s, 0, z);
         }
     glEnd(); // tiles finished
 }
 
 // building sides, parapet wall, concrete cap and railing
 static void ledge(void) {
-    float r = ROOF, w = WALL, c = 0.05f, top = PARA + 0.1f, in = r - w/2;
-    int i, k, n = 15;
+    float r = ROOF, w = WALL;
+    float c = 0.05f, top = PARA + 0.1f; // cap overhang, and top of the 10 cm cap
+    float in = r - w/2;                 // railing runs along the middle of the wall
+    float brick = 0.8f, street = 40;    // brick texture size, height of the building
+    float railH = 1.0f;                 // railing height above the cap
+    int i, k, n = 15;                   // n gaps between posts on each side
     use(BRICK);
-    walls(-r, -40, -r, r, 0, r, 0.8f); // facade dropping to the street
-    box(-r, 0, -r, r, PARA, -r+w, 0.8f); // parapet, four sides
-    box(-r, 0, r-w, r, PARA, r, 0.8f);
-    box(-r, 0, -r+w, -r+w, PARA, r-w, 0.8f);
-    box(r-w, 0, -r+w, r, PARA, r-w, 0.8f);
+    walls(-r, -street, -r, r, 0, r, brick); // facade dropping to the street
+    box(-r, 0, -r, r, PARA, -r+w, brick); // parapet, four sides
+    box(-r, 0, r-w, r, PARA, r, brick);
+    box(-r, 0, -r+w, -r+w, PARA, r-w, brick);
+    box(r-w, 0, -r+w, r, PARA, r-w, brick);
     use(CONCRETE);
     box(-r-c, PARA, -r-c, r+c, top, -r+w+c, 2); // cap overhangs a little
     box(-r-c, PARA, r-w-c, r+c, top, r+c, 2);
@@ -36,21 +41,21 @@ static void ledge(void) {
     box(r-w-c, PARA, -r+w+c, r+c, top, r-w-c, 2);
 
     use(METAL);
-    colour(0.5f, 0.5f, 0.55f);
+    colour(0.5f, 0.5f, 0.55f); // blue-grey steel
     for (k = 0; k < 4; k++) { // one side at a time
         glPushMatrix(); // save current transform
         glRotatef(90*k, 0, 1, 0); // turn to this side
         for (i = 0; i <= n; i++) { // posts
             glPushMatrix(); // save current transform
             glTranslatef(-in + 2*in*i/n, top, in); // next post along
-            cylinder(0.03f, 1.0f, 8);
+            cylinder(0.03f, railH, 8);
             glPopMatrix(); // restore transform
         }
-        bar(-in, top + 0.5f, in, in, top + 0.5f, in, 0.025f); // mid rail
-        bar(-in, top + 1.0f, in, in, top + 1.0f, in, 0.035f); // hand rail
+        bar(-in, top + railH/2, in, in, top + railH/2, in, 0.025f); // mid rail
+        bar(-in, top + railH, in, in, top + railH, in, 0.035f); // hand rail
         glPopMatrix(); // restore transform
     }
-    colour(1, 1, 1);
+    noTint();
 }
 
 // the whole roof: floor, ledge, and every prop in its place
