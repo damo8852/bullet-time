@@ -1,5 +1,5 @@
 # Bullet Time — a Matrix Rooftop Scene
-Daniel Monteiro — CSCI 4113 Final Project
+Daniel Monteiro — CSCI 4229 Final Project
 
 An interactive 3D recreation of the rooftop bullet-dodge scene from The Matrix.
 Watch Neo dodge the agent's bullets, control the flow of time, and fly the
