@@ -16,6 +16,8 @@
 enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, WOOD, NTEX };
 extern GLuint tex[NTEX]; // final.c
 extern float t;          // scene clock, final.c
+#define DODGE 3.0f       // scene time the shot is fired
+#define LOOP 12.0f       // the scene repeats after this many seconds
 
 // shapes.c
 GLuint loadBMP(const char *file);
