@@ -18,6 +18,8 @@ extern GLuint tex[NTEX]; // final.c
 extern float t;          // scene clock, final.c
 #define DODGE 3.0f       // scene time the shot is fired
 #define LOOP 12.0f       // the scene repeats after this many seconds
+#define NSHOTS 4         // shots fired at the hero
+extern const float shotT[NSHOTS]; // scene time of each shot, bullets.c
 
 // shapes.c
 GLuint loadBMP(const char *file);
@@ -46,4 +48,11 @@ void waterTower(float x, float z, float r, float h, float legs);
 void rooftop(void);
 
 // neo.c
-void figure(float x, float z, float yaw);
+enum { HERO, SHOOTER };
+void figure(float x, float z, float yaw, int who);
+
+// bullets.c
+void saveView(void);
+void markMuzzle(float x, float y, float z);
+void muzzleLight(void);
+void shots(void);

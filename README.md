@@ -23,7 +23,8 @@ The textures (`*.bmp`) must be next to `final`.
 | `rooftop.c` | Roof floor, parapet and railings, layout of the roof |
 | `accessories.c` | AC units, turbine vents, mushroom vents, antennas |
 | `water-tower.c` | Water towers on braced stilts |
-| `neo.c` | The jointed figure and its keyframed dodge |
+| `neo.c` | The jointed figures: the hero in a long coat with the keyframed dodge, and the shooter |
+| `bullets.c` | Bullets with see-through ripple trails, muzzle flash and light, spent casings |
 
 ## Controls
 
@@ -44,7 +45,10 @@ The textures (`*.bmp`) must be next to `final`.
 
 ## Current state (review milestone)
 
-Done: the jointed figure (hips, knees, ankles, shoulders, elbows, neck) with
+Done: two figures facing off across the roof. The hero (long coat that parts over
+the knees and swings out in the dodge) and the shooter, who raises a pistol and fires
+four shots with recoil, muzzle flash lighting the scene, brass casings tumbling to the
+roof, and bullets leaving rippling see-through trails. The hero is a jointed figure (hips, knees, ankles, shoulders, elbows, neck) with
 planted feet, doing a keyframed dodge blended smoothly over the scene clock;
 time control (pause, bullet time, fast forward, rewind, jump to the dodge);
 the textured, lit rooftop (water towers on braced stilts, AC units with
@@ -53,9 +57,6 @@ spinning fans, vents, parapet with railings, antennas), orbit and free cameras, 
 ## Remaining work
 
 - City skyline around the roof
-- The long coat
-- The agent figure and pistol
-- Bullets with see-through ripple trails, casings and muzzle flash
 - First-person walk camera
 - "Code vision" mode (scrolling green code on every surface) and falling code columns
 - Shadows and lighting polish

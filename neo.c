@@ -1,4 +1,4 @@
-// the main figure, built from linked body parts, and its keyframed dodge
+// the figures, built from linked body parts: the hero in a long coat with the keyframed dodge, and the shooter
 #include "bullet.h"
 
 #define THIGH 0.46f // limb lengths in metres, about 1.9 m tall overall
@@ -20,7 +20,10 @@ typedef struct {
     float out, back;   // shoulders: arms away from the body, and swung back
     float elbow, turn; // elbows: bent forward, and forearm twisted in
     float nod;         // head tipped back
+    float aim;         // right arm raised forward (the shooter's gun arm)
 } Pose;
+
+static int shooter; // 1 while drawing the shooter, who dresses differently and holds the gun
 
 #define STAND { 0,0, 0, 10,6, 22,20, 0 }
 #define FALL  { 62,55, 60, 75,35, 15,0, 30 } // knees bent, body nearly flat behind them
@@ -53,16 +56,43 @@ static Pose poseAt(float t) {
     return p;
 }
 
+// shooter: stands still, raises the gun before the shot, kicks up with each shot, lowers it at the end
+static Pose shooterPose(float t) {
+    Pose p = STAND;
+    float up = (t - (DODGE - 1.5f))/1.0f, down = (t - (DODGE + 6))/1.0f; // raise, then lower, over a second each
+    int i;
+    up = up < 0 ? 0 : up > 1 ? 1 : up;
+    down = down < 0 ? 0 : down > 1 ? 1 : down;
+    p.aim = 84*up*up*(3 - 2*up)*(1 - down*down*(3 - 2*down));
+    for (i = 0; i < NSHOTS; i++) // recoil: a sharp kick that dies away
+        if (t >= shotT[i]) p.aim += 12*expf(-(t - shotT[i])*10);
+    return p;
+}
+
 // skin material
 static void skin(void) {
     colour(0.9f, 0.66f, 0.58f);
     shine(0.12f, 12); // soft, dull highlight
 }
 
-// dark leather material
+// hero: dark leather. shooter: dull grey wool
 static void clothes(void) {
-    colour(0.07f, 0.07f, 0.08f);
-    shine(0.4f, 28); // leather is a bit glossy
+    if (shooter) {
+        colour(0.3f, 0.32f, 0.35f);
+        shine(0.05f, 8);
+    } else {
+        colour(0.07f, 0.07f, 0.08f);
+        shine(0.4f, 28); // leather is a bit glossy
+    }
+}
+
+// pistol held in the hand: barrel along -y, top of the gun +z. Tells the bullets where the muzzle is
+static void pistol(void) {
+    colour(0.08f, 0.08f, 0.09f);
+    shine(0.6f, 50); // oiled steel
+    box(-0.014f, -0.23f, 0.035f, 0.014f, -0.03f, 0.075f, 1); // slide and barrel
+    box(-0.012f, -0.12f, -0.03f, 0.012f, -0.04f, 0.035f, 1); // grip, mostly hidden in the hand
+    markMuzzle(0, -0.23f, 0.055f);
 }
 
 // tapered limb hanging down -y from a ball joint, with a slight muscle bulge
@@ -102,23 +132,56 @@ static void leg(int sgn, const Pose *p) {
 }
 
 // arm from the shoulder, hanging slightly out with a relaxed elbow
+// the right arm (sgn -1) also lifts forward by p->aim, straightening as it comes up
 static void arm(int sgn, const Pose *p) {
     float shoulder = 0.06f, elbow = 0.048f, wrist = 0.04f; // limb thickness at each joint
+    float aim = sgn < 0 ? p->aim : 0, k = aim > 90 ? 0 : 1 - aim/90; // k: 1 hanging, 0 arm straight out
     glPushMatrix(); // save current transform
     glTranslatef(sgn*SHOULDER_X, SHOULDER_Y, 0); // out to this shoulder
-    glRotatef(sgn*p->out, 0, 0, 1); // away from the body
-    glRotatef(p->back, 1, 0, 0); // upper arm swings back
+    glRotatef(sgn*p->out*k, 0, 0, 1); // away from the body
+    glRotatef(p->back - aim, 1, 0, 0); // upper arm swings back, or forward to aim
     clothes();
     limb(shoulder, elbow - 0.002f, UARM); // upper arm, tucked just inside the forearm
     glTranslatef(0, -UARM, 0); // down to the elbow
-    glRotatef(-p->elbow, 1, 0, 0); // elbow bent forward
-    glRotatef(-sgn*p->turn, 0, 1, 0); // forearm turns so the palm faces the thigh
+    glRotatef(-p->elbow*k, 1, 0, 0); // elbow bent forward
+    glRotatef(-sgn*p->turn*k, 0, 1, 0); // forearm turns so the palm faces the thigh
     limb(elbow, wrist, FARM); // forearm
     glTranslatef(0, -FARM, 0); // down to the wrist
     skin();
     blob(0, -0.075f, 0.005f, 0.022f, 0.075f, 0.045f); // palm and fingers
     blob(0, -0.04f, 0.045f, 0.014f, 0.03f, 0.014f); // thumb
+    if (shooter && sgn < 0) pistol();
     glPopMatrix(); // restore transform
+}
+
+// long coat hanging from the hips (drawn in the hip frame, not leaning with the body), open at the front.
+// it parts over the knees, flares and flaps as the body goes back, and never sinks into the roof
+static void coat(const Pose *p, float hipY) {
+    int i, k, n = 28, rows = 5;              // strips around, bands down
+    float knee = THIGH*sinf(p->thigh*PI/180); // how far the knees have gone forward
+    float back = sinf(p->lean*PI/180);       // 0 standing, near 1 bent flat back
+    float len = 0.75f, gap = (25 + 55*back)*PI/180; // length below the hips, half the front opening: parts in the dodge
+    clothes();
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, 1); // light the inside of the coat too
+    for (k = 0; k < rows; k++) {
+        glBegin(GL_QUAD_STRIP); // one band all the way round
+        for (i = 0; i <= n; i++) {
+            float a = gap + (2*PI - 2*gap)*i/n, j; // 0 is straight ahead
+            for (j = k; j <= k + 1; j++) {
+                float v = j/rows; // 0 at the top, 1 at the hem
+                float flap = 0.025f*v*(1 + 2*back)*sinf(4*t + 3*a); // ripple, stronger when flying out
+                float r = 0.19f + v*(0.05f + 0.1f*back) + flap;     // flares a little lower down
+                float x = r*sinf(a), z = 0.75f*r*cosf(a), y = 0.12f - v*len;
+                if (cosf(a) > 0) z += cosf(a)*v*knee;           // front panels ride over the knees
+                else z += cosf(a)*v*back*0.5f;                  // back panels swing out behind
+                if (y < 0.03f - hipY) y = 0.03f - hipY;          // lie on the roof
+                glNormal3f(sinf(a), 0.2f, cosf(a));
+                glVertex3f(x, y, z);
+            }
+        }
+        glEnd(); // band finished
+    }
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, 0);
 }
 
 // neck, head, hair and sunglasses, sitting on top of the chest, tipped back by nod degrees
@@ -137,14 +200,20 @@ static void head(float nod) {
     blob(0, 0.105f, 0.098f, 0.012f, 0.024f, 0.016f); // nose
     for (s = -1; s <= 1; s += 2)
         blob(s*0.077f, 0.11f, -0.005f, 0.012f, 0.028f, 0.02f); // ears
-    colour(0.05f, 0.04f, 0.035f); // short dark hair
-    shine(0.25f, 20);
+    if (shooter) colour(0.45f, 0.12f, 0.08f); // shooter: rust red knit cap
+    else colour(0.05f, 0.04f, 0.035f); // hero: short dark hair
+    shine(shooter ? 0.02f : 0.25f, 20);
     glPushMatrix(); // save current transform
     glTranslatef(0, 0.13f, -0.006f); // over the top of the skull
     glRotatef(-20, 1, 0, 0); // tilt so it sits high at the front, low at the back
-    glScalef(0.088f, 0.125f, 0.108f); // stretch the unit cap to fit the head
+    if (shooter) glScalef(0.094f, 0.14f, 0.112f); // knit cap sits lower and looser
+    else glScalef(0.088f, 0.125f, 0.108f); // stretch the unit cap to fit the head
     revolve(cap, 5, 20, 1, 1);
     glPopMatrix(); // restore transform
+    if (shooter) { // no glasses
+        glPopMatrix(); // restore transform
+        return;
+    }
     colour(0.02f, 0.02f, 0.02f); // sunglasses
     shine(0.9f, 80); // very glossy
     for (s = -1; s <= 1; s += 2) {
@@ -155,21 +224,28 @@ static void head(float nod) {
     glPopMatrix(); // restore transform
 }
 
-// figure in its pose for the scene clock, feet planted on the roof at (x,z), facing yaw degrees (0 faces +z)
-void figure(float x, float z, float yaw) {
+// figure who (HERO or SHOOTER) in its pose for the scene clock, feet planted on the roof at (x,z),
+// facing yaw degrees (0 faces +z)
+void figure(float x, float z, float yaw, int who) {
     static const float hips[] = { 0,-0.1f, 0.13f,-0.08f, 0.175f,0, 0.168f,0.13f };
     static const float belly[] = { 0.16f,-0.03f, 0.155f,0.1f, 0.17f,0.2f };
     static const float chest[] = { 0.165f,-0.03f, 0.19f,0.1f, 0.2f,0.21f, 0.18f,0.28f, 0.1f,0.335f, 0.06f,0.35f };
-    Pose p = poseAt(t);
-    float a = p.thigh*PI/180, b = p.shin*PI/180;
+    Pose p;
+    float a, b, hipY;
+    shooter = who == SHOOTER;
+    p = shooter ? shooterPose(t) : poseAt(t);
+    a = p.thigh*PI/180;
+    b = p.shin*PI/180;
+    hipY = ANKLE + THIGH*cosf(a) + SHIN*cosf(b);
     glDisable(GL_TEXTURE_2D); // figure uses plain colours
     glPushMatrix(); // save current transform
     glTranslatef(x, 0, z); // to the feet
     glRotatef(yaw, 0, 1, 0); // face the right way
     // hips sit wherever the bent legs put them, so the feet never slide
-    glTranslatef(0, ANKLE + THIGH*cosf(a) + SHIN*cosf(b), SHIN*sinf(b) - THIGH*sinf(a));
+    glTranslatef(0, hipY, SHIN*sinf(b) - THIGH*sinf(a));
     leg(1, &p);
     leg(-1, &p);
+    if (!shooter) coat(&p, hipY);
     glRotatef(-p.lean, 1, 0, 0); // upper body bends back at the hips
     clothes();
     squash(hips, 4, 0.68f);
