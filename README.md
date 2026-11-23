@@ -20,6 +20,7 @@ The textures (`*.bmp`) must be next to `final`.
 | `final.c` | Scene clock, cameras, lighting, input, `main` |
 | `bullet.h` | Shared includes, constants and declarations |
 | `shapes.c` | Texture loading, materials, surfaces of revolution, boxes, bars |
+| `skyline.c` | City blocks of towers with windows, the street below |
 | `rooftop.c` | Roof floor, parapet and railings, layout of the roof |
 | `accessories.c` | AC units, turbine vents, mushroom vents, antennas |
 | `water-tower.c` | Water towers on braced stilts |
@@ -34,11 +35,12 @@ The textures (`*.bmp`) must be next to `final`.
 | `1` `2` `3`   | Normal speed / bullet time / fast forward |
 | `b`           | Rewind at the current speed     |
 | `j`           | Jump to the dodge, in bullet time |
-| `f`           | Toggle orbit / free camera      |
-| Arrow keys    | Orbit the view (free: look)     |
+| `m`           | Cinematic mode on / off: scripted camera shots with their own speeds |
+| `f`           | Next camera: orbit, free, walk  |
+| Arrow keys    | Orbit the view (free/walk: look) |
 | Mouse drag    | Orbit the view (free: look)     |
 | `+` / `-`     | Zoom in / out (orbit)           |
-| `w` `a` `s` `d` | Free camera: walk and strafe  |
+| `w` `a` `s` `d` | Free/walk camera: move and strafe |
 | `e` / `c`     | Free camera: rise / sink        |
 | `r`           | Reset                           |
 | `q` or Esc    | Quit                            |
@@ -52,12 +54,15 @@ roof, and bullets leaving rippling see-through trails. The hero is a jointed fig
 planted feet, doing a keyframed dodge blended smoothly over the scene clock;
 time control (pause, bullet time, fast forward, rewind, jump to the dodge);
 the textured, lit rooftop (water towers on braced stilts, AC units with
-spinning fans, vents, parapet with railings, antennas), orbit and free cameras, and the scene clock with pause/play.
+spinning fans, vents, parapet with railings, antennas), a city of towers around the roof fading into haze; orbit, free and first-person walk
+cameras (walking keeps you on the roof at eye height, inside the parapet). Cinematic mode runs an original scripted
+sequence in widescreen: crane down out of the city, over the shooter's shoulder, a dolly
+zoom on the hero's face, the clock slamming to a crawl as the gun fires while the camera
+makes a full circle of the dodge (green tint, a jolt on each shot), riding alongside a
+bullet, a low shot by the casings, and a pull-away.
 
 ## Remaining work
 
-- City skyline around the roof
-- First-person walk camera
 - "Code vision" mode (scrolling green code on every surface) and falling code columns
 - Shadows and lighting polish
 - Stretch: rain on the rooftop

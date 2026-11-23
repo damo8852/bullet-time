@@ -25,17 +25,82 @@ GLuint tex[NTEX];
 #define WALK 3       // free camera moves this many metres per second
 #define DRAG 0.3f    // mouse drag turns this many degrees per pixel
 #define MAXPITCH 85  // never look straight up or down: gluLookAt breaks along the up vector
+#define EYE 1.7f     // walking eye height
+#define EDGE (ROOF - WALL - 0.3f) // walking stops this far out, short of the parapet
 
 // view settings
 static float azim = AZIM0, elev = ELEV0, dim = DIM0; // orbit angles and zoom
-static int freeCam = 0;                      // 1: fly freely instead of orbiting
+static float fov = 55;                       // field of view, degrees: cinematic mode zooms it
+static int freeCam = 0;                      // 0 orbit, 1 fly freely, 2 walk on the roof at eye height, 3 cinematic
 static float cx, cy, cz, cyaw, cpitch;       // free camera position, heading and pitch in degrees
 static unsigned char held[512];              // 1 while a key is held: normal keys at their ASCII code, arrows at 256 + code
 static int mouseX, mouseY;                   // last mouse position while dragging
 
+// p = a + u*(b - a), with u eased in and out over 0..1
+static void glide(float *p, const float *a, const float *b, float u) {
+    int i;
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    u = u*u*(3 - 2*u);
+    for (i = 0; i < 3; i++) p[i] = a[i] + u*(b[i] - a[i]);
+}
+
+// cinematic mode: a scripted camera for each stretch of the scene clock. Sets the eye and the point
+// looked at, and returns how fast the clock runs during that shot
+static float cinema(float *eye, float *at) {
+    static const float craneA[] = { 45, 35, 40 }, craneB[] = { 9, 2.5f, 7 }, mid[] = { -1, 1.2f, 0 };
+    static const float shoulderA[] = { -7.4f, 1.8f, 0.7f }, shoulderB[] = { -7.0f, 1.75f, 0.55f }, hero[] = { 4, 1.3f, 0 };
+    static const float lowA[] = { -6.3f, 0.2f, 2.8f }, lowB[] = { -5.6f, 0.3f, 2.4f }, lowAt[] = { 4, 0.9f, 0 };
+    static const float pullA[] = { 6, 1.5f, 4 }, pullB[] = { 25, 30, 25 }, pullAt[] = { 0, 0.5f, 0 };
+    float p[3], u;
+    fov = 55; // normal lens unless a shot says otherwise
+    if (t < 2) { // establishing: crane down out of the city onto the roof
+        glide(eye, craneA, craneB, t/2);
+        glide(at, mid, mid, 0);
+        return 1;
+    }
+    if (t < DODGE - 0.6f) { // over the shooter's shoulder as the gun comes up, creeping in
+        glide(eye, shoulderA, shoulderB, (t - 2)/(DODGE - 2.6f));
+        glide(at, hero, hero, 0);
+        return 0.35f;
+    }
+    if (t < DODGE) { // dolly zoom on the hero's face: the camera pulls back while the lens zooms in,
+                     // so his face holds its size while the world behind him stretches away
+        float s = (t - DODGE + 0.6f)/0.6f, d = 1.2f + 2.6f*s*s;
+        eye[0] = 4 - d; eye[1] = 1.74f; eye[2] = 0.05f;
+        at[0] = 4; at[1] = 1.72f; at[2] = 0;
+        fov = 2*atanf(0.32f/d)*180/PI; // 0.32 m of face fills the frame at any distance
+        return 0.5f;
+    }
+    if (t < DODGE + 2.6f) { // bullet time: all the way round him as he goes back
+        float s = (t - DODGE)/2.6f, a = (-180 + 360*s)*PI/180, h = 1.5f - 0.6f*s, r = 3.2f - 0.6f*s, shake = 0;
+        int i;
+        for (i = 0; i < NSHOTS; i++) // each shot jolts the camera
+            if (t >= shotT[i] && t < shotT[i] + 0.12f) shake = 0.03f*(1 - (t - shotT[i])/0.12f);
+        eye[0] = 4.3f + r*cosf(a); eye[1] = h + shake*sinf(t*170); eye[2] = r*sinf(a) + shake*cosf(t*130);
+        at[0] = 4.3f; at[1] = 1.3f - 0.45f*s; at[2] = 0; // follow him down as he goes back
+        return s < 0.06f ? 0.5f - 6.5f*s : 0.11f; // slam the brakes as the gun goes off, then crawl
+    }
+    if (t < DODGE + 3.9f && bulletAt(NSHOTS - 1, p)) { // ride alongside the last bullet as it skims over him
+        eye[0] = p[0] - 0.5f; eye[1] = p[1] + 0.15f; eye[2] = p[2] + 0.45f;
+        at[0] = p[0] + 1; at[1] = p[1] - 0.1f; at[2] = p[2];
+        return 0.3f;
+    }
+    if (t < DODGE + 6) { // down on the roof by the casings, looking across at him
+        glide(eye, lowA, lowB, (t - DODGE - 3.9f)/2.1f);
+        glide(at, lowAt, lowAt, 0);
+        return 1;
+    }
+    u = (t - DODGE - 6)/(LOOP - DODGE - 6); // he stands; pull up and away over the city
+    glide(eye, pullA, pullB, u);
+    glide(at, pullAt, pullAt, 0);
+    return 1;
+}
+
 // print the clock and camera mode in the bottom left corner
 static void hud(void) {
     char buf[64], *c;
+    float eye[3], at[3], r = freeCam == 3 ? cinema(eye, at) : rate; // cinematic shots set their own speed
+    int w = glutGet(GLUT_WINDOW_WIDTH), h = glutGet(GLUT_WINDOW_HEIGHT), bar = (h - w/2.39f)/2;
     glDisable(GL_LIGHTING); // flat text, no shading
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_DEPTH_TEST); // always on top
@@ -46,8 +111,22 @@ static void hud(void) {
     glMatrixMode(GL_MODELVIEW); // back to modelview
     glPushMatrix(); // save the camera
     glLoadIdentity();
-    snprintf(buf, sizeof buf, "t = %.2f  %s x%.2f  %s", t, paused ? "PAUSED" : rate < 0 ? "rewind" : "play",
-             fabsf(rate), freeCam ? "free camera" : "orbit");
+    if (freeCam == 3) { // cinematic: a green cast while time crawls, and widescreen bars
+        if (r < 0.3f) {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glColor4f(0.1f, 0.9f, 0.3f, 0.13f);
+            glRecti(0, 0, w, h);
+            glDisable(GL_BLEND);
+        }
+        glColor3f(0, 0, 0);
+        if (bar > 0) {
+            glRecti(0, 0, w, bar);
+            glRecti(0, h - bar, w, h);
+        }
+    }
+    snprintf(buf, sizeof buf, "t = %.2f  %s x%.2f  %s", t, paused ? "PAUSED" : r < 0 ? "rewind" : "play",
+             fabsf(r), (const char*[]){ "orbit", "free camera", "walk", "cinematic" }[freeCam]);
     glColor3f(0.4f, 1, 0.4f); // Matrix green
     glRasterPos2i(10, 10); // where the text starts
     for (c = buf; *c; c++)
@@ -66,7 +145,7 @@ static void projection(void) {
     float aspect = (float)glutGet(GLUT_WINDOW_WIDTH) / glutGet(GLUT_WINDOW_HEIGHT);
     glMatrixMode(GL_PROJECTION); // edit projection matrix
     glLoadIdentity(); // clear it first
-    gluPerspective(55, aspect, freeCam ? 0.05f : dim/20, 4*dim + 100); // free camera gets close to things
+    gluPerspective(fov, aspect, freeCam ? 0.05f : dim/20, 4*dim + 400); // free camera gets close to things; far enough for the city
     glMatrixMode(GL_MODELVIEW); // back to modelview
 }
 
@@ -79,8 +158,17 @@ static void draw(void) {
 
     glClearColor(0.56f, 0.67f, 0.56f, 1); // overcast daytime sky
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // wipe colour and depth
+    if (freeCam == 3) { // the scripted shot may zoom the lens too
+        float eye[3], at[3];
+        cinema(eye, at);
+        projection();
+    }
     glLoadIdentity(); // reset the modelview
-    if (freeCam) { // look along the heading and pitch from the camera position
+    if (freeCam == 3) { // scripted shot
+        float eye[3], at[3];
+        cinema(eye, at);
+        gluLookAt(eye[0], eye[1], eye[2], at[0], at[1], at[2],  0, 1, 0);
+    } else if (freeCam) { // look along the heading and pitch from the camera position
         float y = cyaw*PI/180, p = cpitch*PI/180;
         gluLookAt(cx, cy, cz, cx + cosf(p)*sinf(y), cy + sinf(p), cz - cosf(p)*cosf(y),  0, 1, 0);
     } else // circle around the middle of the roof
@@ -91,6 +179,7 @@ static void draw(void) {
     saveView(); // lets the gun report its muzzle in world coordinates
     muzzleLight();
 
+    skyline();
     rooftop();
     figure(4, 0, -90, HERO); // hero, facing the shooter
     figure(-6, 0, 90, SHOOTER); // shooter, 10 m away
@@ -122,7 +211,10 @@ static void idle(void) {
     float turn = TURN*dt; // degrees to turn this frame
     float lr = held[256+GLUT_KEY_RIGHT] - held[256+GLUT_KEY_LEFT]; // -1, 0 or 1
     float ud = held[256+GLUT_KEY_UP] - held[256+GLUT_KEY_DOWN];
-    if (!paused) t += rate*dt;
+    if (freeCam == 3) { // cinematic: each shot sets its own speed
+        float eye[3], at[3];
+        if (!paused) t += cinema(eye, at)*dt;
+    } else if (!paused) t += rate*dt;
     if (t >= LOOP) t -= LOOP; // run round and round, both ways
     if (t < 0) t += LOOP;
     lastMs = ms;
@@ -135,6 +227,12 @@ static void idle(void) {
         cx += step*(fw*sinf(y) + side*cosf(y)); // forward and sideways along the heading
         cz += step*(-fw*cosf(y) + side*sinf(y));
         cy += step*up;
+        if (freeCam == 2) { // walking: feet on the roof, kept inside the parapet
+            // ponytail: walks through the water towers and AC units; add per-object boxes if it matters
+            cy = EYE;
+            cx = cx > EDGE ? EDGE : cx < -EDGE ? -EDGE : cx;
+            cz = cz > EDGE ? EDGE : cz < -EDGE ? -EDGE : cz;
+        }
     } else { // arrows orbit
         azim += lr*turn;
         elev += ud*turn;
@@ -162,11 +260,19 @@ static void keyboard(unsigned char key, int x, int y) {
     if (key == 'j') { t = DODGE - 0.5f; rate = SLOWMO; paused = 0; } // jump to the dodge in bullet time
     if (key == '+' || key == '=') dim /= 1.1f;
     if (key == '-' || key == '_') dim *= 1.1f;
-    if (key == 'f') { // switch camera, starting the free one from the current view
-        freeCam = !freeCam;
-        if (freeCam) enterFree();
+    if (key == 'm') { // cinematic mode on / off, from the top
+        freeCam = freeCam == 3 ? 0 : 3;
+        fov = 55;
+        t = 0;
+        paused = 0;
     }
-    if (key == 'r') { azim = AZIM0; elev = ELEV0; dim = DIM0; t = 0; rate = 1; paused = 0; freeCam = 0; }
+    if (key == 'f') { // next camera: orbit, free, walk
+        freeCam = (freeCam + 1) % 3;
+        fov = 55;
+        if (freeCam == 1) enterFree(); // start from the current view
+        if (freeCam == 2) { cx = 0; cz = 9; cy = EYE; cyaw = -5; cpitch = 0; } // stand side-on to the face-off
+    }
+    if (key == 'r') { azim = AZIM0; elev = ELEV0; dim = DIM0; t = 0; rate = 1; paused = 0; freeCam = 0; fov = 55; }
     if (key == 'q' || key == 27) exit(0);
     projection(); // zoom or camera mode changed
 }
@@ -226,6 +332,11 @@ int main(int argc, char **argv) {
     glLightfv(GL_LIGHT0, GL_SPECULAR, keySpec);
     glLightfv(GL_LIGHT1, GL_DIFFUSE, fill);
     glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, 0.02f); // fill fades with distance
+    glEnable(GL_FOG); // haze over the city, the colour of the sky
+    glFogi(GL_FOG_MODE, GL_LINEAR);
+    glFogf(GL_FOG_START, 40);
+    glFogf(GL_FOG_END, 230);
+    glFogfv(GL_FOG_COLOR, (GLfloat[]){ 0.56f, 0.67f, 0.56f, 1 });
     glLightfv(GL_LIGHT2, GL_DIFFUSE, bounce);
     noTint(); // start with no tint
     for (i = 0; i < NTEX; i++) tex[i] = loadBMP(texFile[i]);
