@@ -113,6 +113,7 @@ static void squash(const float *prof, int n, float d) {
 // leg hanging from the hip joint, sgn 1 left, -1 right.
 // thigh swings the knee forward, the knee bends the shin back down to the ankle, the ankle keeps the foot flat
 static void leg(int sgn, const Pose *p) {
+    static const float boot[] = { 0.05f,-0.05f, 0.053f,0.04f, 0.05f,0.12f }; // radius, height around the ankle
     float hip = 0.085f, knee = 0.06f, ankle = 0.045f; // limb thickness at each joint
     glPushMatrix(); // save current transform
     glTranslatef(sgn*HIP, 0, 0); // out to this hip
@@ -124,10 +125,36 @@ static void leg(int sgn, const Pose *p) {
     limb(knee, ankle, SHIN); // shin
     glTranslatef(0, -SHIN, 0); // down to the ankle
     glRotatef(-p->shin, 1, 0, 0); // foot back to flat
-    colour(0.04f, 0.04f, 0.04f); // shoe
+    colour(0.04f, 0.04f, 0.04f); // boot
     shine(0.5f, 40);
-    blob(0, -0.035f, 0.05f, 0.052f, 0.042f, 0.14f);
-    box(-0.05f, -0.08f, -0.07f, 0.05f, -0.06f, 0.18f, 1); // sole
+    revolve(boot, 3, 16, 1, 1); // shaft round the ankle
+    blob(0, -0.035f, 0.05f, 0.052f, 0.042f, 0.14f); // foot and toe
+    box(-0.05f, -0.08f, -0.03f, 0.05f, -0.06f, 0.18f, 1); // sole
+    box(-0.045f, -0.08f, -0.075f, 0.045f, -0.035f, -0.03f, 1); // heel
+    glPopMatrix(); // restore transform
+}
+
+// hand at the wrist, hanging down -y, palm facing in. Four two-jointed fingers curl by curl degrees per joint
+static void hand(int sgn, float curl) {
+    int f;
+    skin();
+    blob(0, -0.048f, 0.004f, 0.017f, 0.042f, 0.036f); // palm
+    for (f = 0; f < 4; f++) { // index at the front to little finger at the back
+        float z = 0.03f - 0.019f*f, len = f == 3 ? 0.026f : f == 0 || f == 2 ? 0.033f : 0.036f;
+        glPushMatrix(); // save current transform
+        glTranslatef(0, -0.088f, z); // knuckle
+        glRotatef(-sgn*curl, 0, 0, 1); // curl in towards the palm
+        limb(0.0085f, 0.0078f, len); // first segment
+        glTranslatef(0, -len, 0);
+        glRotatef(-sgn*curl, 0, 0, 1);
+        limb(0.0078f, 0.0068f, len*0.8f); // fingertip
+        glPopMatrix(); // restore transform
+    }
+    glPushMatrix(); // thumb: out from the front of the palm, angled down
+    glTranslatef(-sgn*0.008f, -0.03f, 0.038f);
+    glRotatef(-35, 1, 0, 0);
+    glRotatef(-sgn*curl*0.5f, 0, 0, 1);
+    limb(0.01f, 0.008f, 0.04f);
     glPopMatrix(); // restore transform
 }
 
@@ -147,9 +174,7 @@ static void arm(int sgn, const Pose *p) {
     glRotatef(-sgn*p->turn*k, 0, 1, 0); // forearm turns so the palm faces the thigh
     limb(elbow, wrist, FARM); // forearm
     glTranslatef(0, -FARM, 0); // down to the wrist
-    skin();
-    blob(0, -0.075f, 0.005f, 0.022f, 0.075f, 0.045f); // palm and fingers
-    blob(0, -0.04f, 0.045f, 0.014f, 0.03f, 0.014f); // thumb
+    hand(sgn, shooter && sgn < 0 ? 75 : 18); // gun hand grips, the others hang relaxed
     if (shooter && sgn < 0) pistol();
     glPopMatrix(); // restore transform
 }
@@ -184,6 +209,36 @@ static void coat(const Pose *p, float hipY) {
     glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, 0);
 }
 
+// belt round the waist with a steel buckle (drawn in the waist frame)
+static void belt(void) {
+    static const float band[] = { 0.166f,-0.045f, 0.168f,-0.02f, 0.166f,0.005f };
+    colour(0.03f, 0.03f, 0.03f);
+    shine(0.3f, 30);
+    squash(band, 3, 0.64f);
+    colour(0.6f, 0.62f, 0.65f);
+    shine(0.9f, 90); // polished
+    box(-0.025f, -0.04f, 0.1f, 0.025f, 0.0f, 0.116f, 1);
+}
+
+// stand-up collar round the neck and lapels down the front of the coat (drawn in the chest frame)
+static void collar(void) {
+    static const float ring[] = { 0.072f,0.29f, 0.077f,0.35f, 0.085f,0.395f }; // flares a little at the top, below the jaw
+    int s;
+    clothes();
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, 1); // see the inside of the collar and the backs of the lapels
+    squash(ring, 3, 0.85f);
+    for (s = -1; s <= 1; s += 2) { // lapel: a flat wedge lying just proud of the chest
+        glNormal3f(s*0.3f, 0.3f, 1);
+        glBegin(GL_QUADS);
+        glVertex3f(s*0.03f, 0.33f, 0.075f);
+        glVertex3f(s*0.015f, -0.04f, 0.12f);
+        glVertex3f(s*0.075f, 0.0f, 0.118f);
+        glVertex3f(s*0.13f, 0.27f, 0.105f);
+        glEnd();
+    }
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, 0);
+}
+
 // neck, head, hair and sunglasses, sitting on top of the chest, tipped back by nod degrees
 static void head(float nod) {
     static const float cap[] = { 1,0, 0.92f,0.38f, 0.7f,0.71f, 0.38f,0.92f, 0,1 }; // quarter circle, equator to crown
@@ -198,8 +253,17 @@ static void head(float nod) {
     blob(0, 0.12f, 0, 0.078f, 0.112f, 0.096f); // skull
     blob(0, 0.075f, 0.024f, 0.055f, 0.05f, 0.062f); // jaw
     blob(0, 0.105f, 0.098f, 0.012f, 0.024f, 0.016f); // nose
-    for (s = -1; s <= 1; s += 2)
+    for (s = -1; s <= 1; s += 2) {
         blob(s*0.077f, 0.11f, -0.005f, 0.012f, 0.028f, 0.02f); // ears
+        blob(s*0.04f, 0.095f, 0.058f, 0.02f, 0.012f, 0.016f); // cheekbones
+    }
+    blob(0, 0.04f, 0.055f, 0.026f, 0.02f, 0.022f); // chin
+    colour(0.62f, 0.38f, 0.36f); // lips
+    blob(0, 0.064f, 0.083f, 0.021f, 0.0045f, 0.008f);
+    colour(0.06f, 0.05f, 0.04f); // brows
+    shine(0.05f, 10);
+    for (s = -1; s <= 1; s += 2)
+        blob(s*0.034f, 0.146f, 0.088f, 0.024f, 0.0055f, 0.009f);
     if (shooter) colour(0.45f, 0.12f, 0.08f); // shooter: rust red knit cap
     else colour(0.05f, 0.04f, 0.035f); // hero: short dark hair
     shine(shooter ? 0.02f : 0.25f, 20);
@@ -237,7 +301,7 @@ void figure(float x, float z, float yaw, int who) {
     a = p.thigh*PI/180;
     b = p.shin*PI/180;
     hipY = ANKLE + THIGH*cosf(a) + SHIN*cosf(b);
-    glDisable(GL_TEXTURE_2D); // figure uses plain colours
+    plain(1); // figure uses plain colours
     glPushMatrix(); // save current transform
     glTranslatef(x, 0, z); // to the feet
     glRotatef(yaw, 0, 1, 0); // face the right way
@@ -251,13 +315,16 @@ void figure(float x, float z, float yaw, int who) {
     squash(hips, 4, 0.68f);
     glTranslatef(0, WAIST, 0); // up to the waist
     squash(belly, 3, 0.62f);
+    if (!shooter) belt();
+    clothes(); // back from the buckle's steel
     glTranslatef(0, CHEST, 0); // up to the base of the chest
     squash(chest, 6, 0.6f);
+    if (!shooter) collar();
     arm(1, &p);
     arm(-1, &p);
     head(p.nod);
     glPopMatrix(); // restore transform
     shine(0, 1); // no highlights for the rest of the scene
     noTint();
-    glEnable(GL_TEXTURE_2D);
+    plain(0);
 }

@@ -44,7 +44,7 @@ static void tower(float x0, float z0, float x1, float z1, float top) {
         use(CONCRETE);
         box(cx, top, cz, cx + 4, top + 3, cz + 4, 2);
     }
-    glDisable(GL_TEXTURE_2D); // plain glass
+    plain(1); // plain glass
     shine(0.6f, 60); // glossy
     windows(x0, z1, x1, z1, y0, top, 0, 1);  // front
     windows(x1, z0, x0, z0, y0, top, 0, -1); // back
@@ -52,19 +52,20 @@ static void tower(float x0, float z0, float x1, float z1, float top) {
     windows(x0, z0, x0, z1, y0, top, -1, 0); // left
     shine(0, 1);
     noTint();
-    glEnable(GL_TEXTURE_2D);
+    plain(0);
 }
 
-// the whole city, built once into a display list since it never changes
+// the whole city, built once into a display list since it never changes (one list per look: normal, code)
 void skyline(void) {
-    static GLuint list = 0;
+    static GLuint lists[2];
+    GLuint *list = &lists[codeVision];
     int i, j;
-    if (list) {
-        glCallList(list);
+    if (*list) {
+        glCallList(*list);
         return;
     }
-    list = glGenLists(1);
-    glNewList(list, GL_COMPILE_AND_EXECUTE); // record and draw
+    *list = glGenLists(1);
+    glNewList(*list, GL_COMPILE_AND_EXECUTE); // record and draw
     seed = 4229;
     for (i = -REACH; i <= REACH; i++)
         for (j = -REACH; j <= REACH; j++) {
@@ -81,7 +82,7 @@ void skyline(void) {
             }
         }
     // street: one big dark sheet under everything
-    glDisable(GL_TEXTURE_2D);
+    plain(1);
     colour(0.16f, 0.17f, 0.16f);
     glNormal3f(0, 1, 0);
     glBegin(GL_QUADS);
@@ -91,6 +92,6 @@ void skyline(void) {
     glVertex3f(300, -STREET, -300);
     glEnd();
     noTint();
-    glEnable(GL_TEXTURE_2D);
+    plain(0);
     glEndList(); // recording finished
 }

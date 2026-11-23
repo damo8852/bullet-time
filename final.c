@@ -8,7 +8,7 @@ static int paused = 0;   // 1 stops the clock without forgetting the rate
 static int lastMs = 0;   // wall clock at the last tick, in milliseconds
 
 // texture files, in the same order as the enum in bullet.h
-static const char *texFile[NTEX] = { "roof.bmp", "concrete.bmp", "brick.bmp", "metal.bmp", "louver.bmp", "wood.bmp" };
+static const char *texFile[NTEX] = { "roof.bmp", "concrete.bmp", "brick.bmp", "metal.bmp", "louver.bmp", "wood.bmp", "code.bmp" };
 GLuint tex[NTEX];
 
 // starting view, also used by the reset key
@@ -98,7 +98,7 @@ static float cinema(float *eye, float *at) {
 
 // print the clock and camera mode in the bottom left corner
 static void hud(void) {
-    char buf[64], *c;
+    char buf[80], *c;
     float eye[3], at[3], r = freeCam == 3 ? cinema(eye, at) : rate; // cinematic shots set their own speed
     int w = glutGet(GLUT_WINDOW_WIDTH), h = glutGet(GLUT_WINDOW_HEIGHT), bar = (h - w/2.39f)/2;
     glDisable(GL_LIGHTING); // flat text, no shading
@@ -127,6 +127,7 @@ static void hud(void) {
     }
     snprintf(buf, sizeof buf, "t = %.2f  %s x%.2f  %s", t, paused ? "PAUSED" : r < 0 ? "rewind" : "play",
              fabsf(r), (const char*[]){ "orbit", "free camera", "walk", "cinematic" }[freeCam]);
+    if (codeVision) strcat(buf, "  CODE");
     glColor3f(0.4f, 1, 0.4f); // Matrix green
     glRasterPos2i(10, 10); // where the text starts
     for (c = buf; *c; c++)
@@ -156,7 +157,8 @@ static void draw(void) {
     GLfloat fill[] = { 30, 12, -25, 1 }; // positional, cool light off the city; fades across the roof
     GLfloat bounce[] = { 0, -1, 0, 0 }; // from below: light reflected up off the roof
 
-    glClearColor(0.56f, 0.67f, 0.56f, 1); // overcast daytime sky
+    if (codeVision) glClearColor(0, 0, 0, 1); // code vision: black void
+    else glClearColor(0.56f, 0.67f, 0.56f, 1); // overcast daytime sky
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // wipe colour and depth
     if (freeCam == 3) { // the scripted shot may zoom the lens too
         float eye[3], at[3];
@@ -176,6 +178,7 @@ static void draw(void) {
     glLightfv(GL_LIGHT0, GL_POSITION, key); // place lights after the camera so they stay fixed in the world
     glLightfv(GL_LIGHT1, GL_POSITION, fill);
     glLightfv(GL_LIGHT2, GL_POSITION, bounce);
+    codeSurfaces(); // code vision on or off, set up while the camera is in place
     saveView(); // lets the gun report its muzzle in world coordinates
     muzzleLight();
 
@@ -184,6 +187,7 @@ static void draw(void) {
     figure(4, 0, -90, HERO); // hero, facing the shooter
     figure(-6, 0, 90, SHOOTER); // shooter, 10 m away
     shots(); // see-through, so last
+    codeRain();
     hud();
     glutSwapBuffers(); // show the finished frame
 }
@@ -260,6 +264,7 @@ static void keyboard(unsigned char key, int x, int y) {
     if (key == 'j') { t = DODGE - 0.5f; rate = SLOWMO; paused = 0; } // jump to the dodge in bullet time
     if (key == '+' || key == '=') dim /= 1.1f;
     if (key == '-' || key == '_') dim *= 1.1f;
+    if (key == 'v') codeVision = !codeVision; // see the code
     if (key == 'm') { // cinematic mode on / off, from the top
         freeCam = freeCam == 3 ? 0 : 3;
         fov = 55;
