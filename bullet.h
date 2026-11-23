@@ -44,6 +44,9 @@ void antenna(float x, float z, float h);
 // water-tower.c
 void waterTower(float x, float z, float r, float h, float legs);
 
+// skyline.c
+void skyline(void);
+
 // rooftop.c
 void rooftop(void);
 
@@ -56,3 +59,4 @@ void saveView(void);
 void markMuzzle(float x, float y, float z);
 void muzzleLight(void);
 void shots(void);
+int bulletAt(int i, float *p);

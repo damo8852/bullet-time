@@ -103,6 +103,17 @@ static void ripple(const float *c, const float *u, const float *v, float r, floa
     glEnd(); // band finished
 }
 
+// where bullet i is now: 1 and its position in p, or 0 if it isn't flying
+int bulletAt(int i, float *p) {
+    float dt = t - shotT[i], d[3], u[3], v[3];
+    int k;
+    if (dt < 0) return 0;
+    aimOf(i, d, u, v);
+    if (BULLET*dt >= (ROOF - WALL - rest[0])/d[0]) return 0; // stopped at the parapet
+    for (k = 0; k < 3; k++) p[k] = rest[k] + d[k]*BULLET*dt;
+    return 1;
+}
+
 // every shot fired so far: bullet, trail, flash and casing
 void shots(void) {
     int i, k;
