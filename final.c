@@ -3,7 +3,8 @@
 
 // scene clock: everything that moves is worked out from t, so pausing or rewinding just changes t
 float t = 0;             // scene time in seconds
-static float speed = 1;  // clock rate (0 when paused)
+static float rate = 1;   // clock rate: 1 normal, below 1 slow motion, negative rewinds
+static int paused = 0;   // 1 stops the clock without forgetting the rate
 static int lastMs = 0;   // wall clock at the last tick, in milliseconds
 
 // texture files, in the same order as the enum in bullet.h
@@ -14,6 +15,10 @@ GLuint tex[NTEX];
 #define AZIM0 35 // orbit angle around the roof, degrees
 #define ELEV0 25 // orbit angle above the roof, degrees
 #define DIM0  14 // orbit distance is twice this
+
+// clock rates for the time keys
+#define SLOWMO 0.15f // bullet time
+#define FAST   3     // fast forward
 
 // camera speeds
 #define TURN 90      // arrow keys turn this many degrees per second
@@ -41,7 +46,8 @@ static void hud(void) {
     glMatrixMode(GL_MODELVIEW); // back to modelview
     glPushMatrix(); // save the camera
     glLoadIdentity();
-    snprintf(buf, sizeof buf, "t = %.2f  %s  %s", t, speed ? "playing" : "PAUSED", freeCam ? "free camera" : "orbit");
+    snprintf(buf, sizeof buf, "t = %.2f  %s x%.2f  %s", t, paused ? "PAUSED" : rate < 0 ? "rewind" : "play",
+             fabsf(rate), freeCam ? "free camera" : "orbit");
     glColor3f(0.4f, 1, 0.4f); // Matrix green
     glRasterPos2i(10, 10); // where the text starts
     for (c = buf; *c; c++)
@@ -112,7 +118,9 @@ static void idle(void) {
     float turn = TURN*dt; // degrees to turn this frame
     float lr = held[256+GLUT_KEY_RIGHT] - held[256+GLUT_KEY_LEFT]; // -1, 0 or 1
     float ud = held[256+GLUT_KEY_UP] - held[256+GLUT_KEY_DOWN];
-    t += speed*dt;
+    if (!paused) t += rate*dt;
+    if (t >= LOOP) t -= LOOP; // run round and round, both ways
+    if (t < 0) t += LOOP;
     lastMs = ms;
     if (freeCam) { // arrows look, WASD walk, E/C rise and sink
         float y = cyaw*PI/180, step = WALK*dt; // metres to move this frame
@@ -142,14 +150,19 @@ static void keyUp(unsigned char key, int x, int y) { held[tolower(key)] = 0; }
 static void keyboard(unsigned char key, int x, int y) {
     key = tolower(key); // W and w do the same thing
     held[key] = 1;
-    if (key == ' ') speed = speed ? 0 : 1; // pause / play
+    if (key == ' ') paused = !paused; // pause / play
+    if (key == '1') rate = 1;             // normal speed
+    if (key == '2') rate = SLOWMO;        // bullet time
+    if (key == '3') rate = FAST;          // fast forward
+    if (key == 'b') rate = -fabsf(rate);  // rewind at the current speed
+    if (key == 'j') { t = DODGE - 0.5f; rate = SLOWMO; paused = 0; } // jump to the dodge in bullet time
     if (key == '+' || key == '=') dim /= 1.1f;
     if (key == '-' || key == '_') dim *= 1.1f;
     if (key == 'f') { // switch camera, starting the free one from the current view
         freeCam = !freeCam;
         if (freeCam) enterFree();
     }
-    if (key == 'r') { azim = AZIM0; elev = ELEV0; dim = DIM0; t = 0; speed = 1; freeCam = 0; }
+    if (key == 'r') { azim = AZIM0; elev = ELEV0; dim = DIM0; t = 0; rate = 1; paused = 0; freeCam = 0; }
     if (key == 'q' || key == 27) exit(0);
     projection(); // zoom or camera mode changed
 }

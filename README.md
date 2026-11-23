@@ -23,13 +23,16 @@ The textures (`*.bmp`) must be next to `final`.
 | `rooftop.c` | Roof floor, parapet and railings, layout of the roof |
 | `accessories.c` | AC units, turbine vents, mushroom vents, antennas |
 | `water-tower.c` | Water towers on braced stilts |
-| `neo.c` | The figure (and, later, its keyframed animation) |
+| `neo.c` | The jointed figure and its keyframed dodge |
 
 ## Controls
 
 | Key           | Action                          |
 |---------------|---------------------------------|
 | Space         | Pause / play the scene clock    |
+| `1` `2` `3`   | Normal speed / bullet time / fast forward |
+| `b`           | Rewind at the current speed     |
+| `j`           | Jump to the dodge, in bullet time |
 | `f`           | Toggle orbit / free camera      |
 | Arrow keys    | Orbit the view (free: look)     |
 | Mouse drag    | Orbit the view (free: look)     |
@@ -41,19 +44,19 @@ The textures (`*.bmp`) must be next to `final`.
 
 ## Current state (review milestone)
 
-Done: the textured, lit rooftop (water towers on braced stilts, AC units with
-spinning fans, vents, parapet with railings, antennas), a first version of the
-standing figure, orbit and free cameras, and the scene clock with pause/play.
+Done: the jointed figure (hips, knees, ankles, shoulders, elbows, neck) with
+planted feet, doing a keyframed dodge blended smoothly over the scene clock;
+time control (pause, bullet time, fast forward, rewind, jump to the dodge);
+the textured, lit rooftop (water towers on braced stilts, AC units with
+spinning fans, vents, parapet with railings, antennas), orbit and free cameras, and the scene clock with pause/play.
 
 ## Remaining work
 
 - City skyline around the roof
-- Jointed figures: linked joints, planted feet, the long coat
+- The long coat
 - The agent figure and pistol
-- Keyframed dodge: key poses blended smoothly over the scene clock
 - Bullets with see-through ripple trails, casings and muzzle flash
-- Full time control: slow-mo (bullet time), fast forward and rewind
-- First-person walk camera, and a key that jumps straight to the dodge
+- First-person walk camera
 - "Code vision" mode (scrolling green code on every surface) and falling code columns
 - Shadows and lighting polish
 - Stretch: rain on the rooftop
