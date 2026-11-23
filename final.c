@@ -88,9 +88,13 @@ static void draw(void) {
     glLightfv(GL_LIGHT0, GL_POSITION, key); // place lights after the camera so they stay fixed in the world
     glLightfv(GL_LIGHT1, GL_POSITION, fill);
     glLightfv(GL_LIGHT2, GL_POSITION, bounce);
+    saveView(); // lets the gun report its muzzle in world coordinates
+    muzzleLight();
 
     rooftop();
-    figure(4, 0, -90); // main figure, facing where the shooter will stand
+    figure(4, 0, -90, HERO); // hero, facing the shooter
+    figure(-6, 0, 90, SHOOTER); // shooter, 10 m away
+    shots(); // see-through, so last
     hud();
     glutSwapBuffers(); // show the finished frame
 }
