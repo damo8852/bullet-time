@@ -18,6 +18,7 @@ enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, WOOD, CODE, NTEX };
 extern GLuint tex[NTEX]; // final.c
 extern float t;          // scene clock, final.c
 extern int codeVision;   // 1: every surface shows falling code, shapes.c
+extern int shadowing;    // 1 while drawing the flattened shadow copies, final.c
 #define DODGE 3.0f       // scene time the shot is fired
 #define LOOP 12.0f       // the scene repeats after this many seconds
 #define NSHOTS 4         // shots fired at the hero
@@ -56,6 +57,7 @@ void codeRain(void);
 
 // rooftop.c
 void rooftop(void);
+void roofProps(void);
 
 // neo.c
 enum { HERO, SHOOTER };
