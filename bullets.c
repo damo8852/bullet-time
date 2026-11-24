@@ -24,6 +24,7 @@ void saveView(void) {
 void markMuzzle(float x, float y, float z) {
     float m[16], e[3];
     int i;
+    if (shadowing) return; // the flattened copy isn't where the gun is
     glGetFloatv(GL_MODELVIEW_MATRIX, m);
     for (i = 0; i < 3; i++) // eye coordinates, less the camera's translation
         e[i] = m[i]*x + m[4+i]*y + m[8+i]*z + m[12+i] - view[12+i];

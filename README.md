@@ -38,6 +38,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `b`           | Rewind at the current speed     |
 | `j`           | Jump to the dodge, in bullet time |
 | `v`           | Code vision on / off            |
+| `h`           | Show / hide the controls panel (top right) |
 | `m`           | Cinematic mode on / off: scripted camera shots with their own speeds |
 | `f`           | Next camera: orbit, free, walk  |
 | Arrow keys    | Orbit the view (free/walk: look) |
@@ -57,7 +58,9 @@ roof, and bullets leaving rippling see-through trails. The hero is a jointed fig
 planted feet, doing a keyframed dodge blended smoothly over the scene clock;
 time control (pause, bullet time, fast forward, rewind, jump to the dodge);
 the textured, lit rooftop (water towers on braced stilts, AC units with
-spinning fans, vents, parapet with railings, antennas), a city of towers around the roof fading into haze; orbit, free and first-person walk
+spinning fans, vents, parapet with railings, antennas), a city of towers around the roof fading into haze; shadows of the figures and everything on the roof, cast by the key light onto the roof
+(projected flat, kept on the roof and from darkening twice with the stencil buffer);
+a controls panel in the top right corner; orbit, free and first-person walk
 cameras (walking keeps you on the roof at eye height, inside the parapet). Cinematic mode runs an original scripted
 sequence in widescreen: crane down out of the city, over the shooter's shoulder, a dolly
 zoom on the hero's face, the clock slamming to a crawl as the gun fires while the camera
@@ -66,5 +69,4 @@ bullet, a low shot by the casings, and a pull-away.
 
 ## Remaining work
 
-- Shadows and lighting polish
 - Stretch: rain on the rooftop

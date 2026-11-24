@@ -96,6 +96,81 @@ static float cinema(float *eye, float *at) {
     return 1;
 }
 
+int shadowing = 0;
+static const GLfloat keyDir[] = { -0.5f, 1, 0.4f, 0 }; // key light: directional, from the bright patch of sky
+
+// shadows on the roof: draw the figures and everything on the roof again, squashed flat onto the floor
+// along the key light, in see-through black. The stencil keeps them on the floor (1) and stops overlapping
+// shadows darkening twice (each pixel goes to 2 once shadowed)
+static void shadows(void) {
+    GLfloat m[16], plane[] = { 0, 1, 0, -0.002f }; // just above the floor
+    float dot = plane[1]*keyDir[1];
+    int i, j;
+    for (i = 0; i < 4; i++) // shadow matrix: dot*I - light * plane, column-major
+        for (j = 0; j < 4; j++)
+            m[j*4 + i] = (i == j ? dot : 0) - keyDir[i]*plane[j];
+    shadowing = 1;
+    glDisable(GL_LIGHTING);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_STENCIL_TEST);
+    glStencilFunc(GL_EQUAL, 1, ~0u);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-1, -1); // win against the floor it lies on
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); // texture times black is black, even in code vision
+    glColor4f(0, 0, 0, codeVision ? 0.65f : 0.55f); // shadow darkness
+    glPushMatrix(); // save the camera
+    glMultMatrixf(m);
+    roofProps();
+    figure(4, 0, -90, HERO);
+    figure(-6, 0, 90, SHOOTER);
+    glPopMatrix(); // restore the camera
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, codeVision ? GL_ADD : GL_MODULATE);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_BLEND);
+    glEnable(GL_LIGHTING);
+    shadowing = 0;
+}
+
+static int showHelp = 1; // controls panel in the top right corner, h hides it
+
+// list of keys in the top right corner on a dark panel, or a one-line hint when hidden
+static void help(int w, int h) {
+    static const char *lines[][2] = { // key, what it does
+        { "h", "hide controls" },
+        { "space", "pause / play" },
+        { "1  2  3", "normal / bullet time / fast" },
+        { "b", "rewind" },
+        { "j", "jump to the dodge" },
+        { "m", "cinematic mode" },
+        { "v", "code vision" },
+        { "f", "camera: orbit, free, walk" },
+        { "arrows, drag", "look / orbit" },
+        { "w a s d", "move (free, walk)" },
+        { "e  c", "rise / sink (free)" },
+        { "+  -", "zoom (orbit)" },
+        { "r   q", "reset, quit" },
+    };
+    static const char *hint[2] = { "h", "show controls" };
+    int i, k, n = showHelp ? sizeof lines / sizeof *lines : 1, lh = 16, pw = 250;
+    int x = w - pw - 10, top = h - 10 - (freeCam == 3 ? (h - w/2.39f)/2 : 0); // below the cinema bar
+    if (top > h - 10) top = h - 10;
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glColor4f(0, 0.05f, 0, 0.6f); // dark see-through panel
+    glRecti(x - 8, top - n*lh - 8, w - 10, top + 2);
+    glDisable(GL_BLEND);
+    glColor3f(0.4f, 1, 0.4f);
+    for (i = 0; i < n; i++)
+        for (k = 0; k < 2; k++) { // key column, then description column
+            const char *c = showHelp ? lines[i][k] : hint[k];
+            glRasterPos2i(x + 90*k, top - (i + 1)*lh + 3);
+            for (; *c; c++) glutBitmapCharacter(GLUT_BITMAP_HELVETICA_12, *c);
+        }
+}
+
 // print the clock and camera mode in the bottom left corner
 static void hud(void) {
     char buf[80], *c;
@@ -104,6 +179,7 @@ static void hud(void) {
     glDisable(GL_LIGHTING); // flat text, no shading
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_DEPTH_TEST); // always on top
+    glDisable(GL_FOG); // the haze would wash the text out
     glMatrixMode(GL_PROJECTION); // edit projection matrix
     glPushMatrix(); // save the 3D projection
     glLoadIdentity();
@@ -128,6 +204,7 @@ static void hud(void) {
     snprintf(buf, sizeof buf, "t = %.2f  %s x%.2f  %s", t, paused ? "PAUSED" : r < 0 ? "rewind" : "play",
              fabsf(r), (const char*[]){ "orbit", "free camera", "walk", "cinematic" }[freeCam]);
     if (codeVision) strcat(buf, "  CODE");
+    help(w, h);
     glColor3f(0.4f, 1, 0.4f); // Matrix green
     glRasterPos2i(10, 10); // where the text starts
     for (c = buf; *c; c++)
@@ -137,6 +214,7 @@ static void hud(void) {
     glPopMatrix(); // restore the 3D projection
     glMatrixMode(GL_MODELVIEW);
     glEnable(GL_DEPTH_TEST); // back to normal 3D drawing
+    glEnable(GL_FOG);
     glEnable(GL_TEXTURE_2D);
     glEnable(GL_LIGHTING);
 }
@@ -153,13 +231,12 @@ static void projection(void) {
 // draw one frame
 static void draw(void) {
     float a = azim*PI/180, e = elev*PI/180, d = 2*dim;
-    GLfloat key[] = { -0.5f, 1, 0.4f, 0 }; // directional, from the bright patch of sky
     GLfloat fill[] = { 30, 12, -25, 1 }; // positional, cool light off the city; fades across the roof
     GLfloat bounce[] = { 0, -1, 0, 0 }; // from below: light reflected up off the roof
 
     if (codeVision) glClearColor(0, 0, 0, 1); // code vision: black void
     else glClearColor(0.56f, 0.67f, 0.56f, 1); // overcast daytime sky
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // wipe colour and depth
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); // wipe colour, depth, stencil
     if (freeCam == 3) { // the scripted shot may zoom the lens too
         float eye[3], at[3];
         cinema(eye, at);
@@ -175,7 +252,7 @@ static void draw(void) {
         gluLookAt(cx, cy, cz, cx + cosf(p)*sinf(y), cy + sinf(p), cz - cosf(p)*cosf(y),  0, 1, 0);
     } else // circle around the middle of the roof
         gluLookAt(d*cosf(e)*sinf(a), d*sinf(e), d*cosf(e)*cosf(a), 0, 1, 0,  0, 1, 0);
-    glLightfv(GL_LIGHT0, GL_POSITION, key); // place lights after the camera so they stay fixed in the world
+    glLightfv(GL_LIGHT0, GL_POSITION, keyDir); // place lights after the camera so they stay fixed in the world
     glLightfv(GL_LIGHT1, GL_POSITION, fill);
     glLightfv(GL_LIGHT2, GL_POSITION, bounce);
     codeSurfaces(); // code vision on or off, set up while the camera is in place
@@ -186,6 +263,7 @@ static void draw(void) {
     rooftop();
     figure(4, 0, -90, HERO); // hero, facing the shooter
     figure(-6, 0, 90, SHOOTER); // shooter, 10 m away
+    shadows();
     shots(); // see-through, so last
     codeRain();
     hud();
@@ -265,6 +343,7 @@ static void keyboard(unsigned char key, int x, int y) {
     if (key == '+' || key == '=') dim /= 1.1f;
     if (key == '-' || key == '_') dim *= 1.1f;
     if (key == 'v') codeVision = !codeVision; // see the code
+    if (key == 'h') showHelp = !showHelp;     // controls panel
     if (key == 'm') { // cinematic mode on / off, from the top
         freeCam = freeCam == 3 ? 0 : 3;
         fov = 55;
@@ -318,7 +397,7 @@ int main(int argc, char **argv) {
     int i;
 
     glutInit(&argc, argv); // start GLUT
-    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH); // ask for depth buffer
+    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH | GLUT_STENCIL); // depth buffer, and stencil for the shadows
     glutInitWindowSize(1100, 750); // initial window size
     glutCreateWindow("Bullet Time"); // open the window
 

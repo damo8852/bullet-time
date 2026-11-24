@@ -60,8 +60,17 @@ static void ledge(void) {
 
 // the whole roof: floor, ledge, and every prop in its place
 void rooftop(void) {
+    glEnable(GL_STENCIL_TEST); // mark the floor (stencil 1) so shadows land only on it
+    glStencilFunc(GL_ALWAYS, 1, ~0u);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     floorTiles();
+    glDisable(GL_STENCIL_TEST);
     ledge();
+    roofProps();
+}
+
+// everything standing on the roof; also drawn flattened for the shadows
+void roofProps(void) {
     acUnit(-9, -10, 0);
     acUnit(-5.5f, -10, 0);
     acUnit(10, 7, 90);
