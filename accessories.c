@@ -76,13 +76,13 @@ void antenna(float x, float z, float h) {
     bar(-0.8f, low, 0, 0.8f, low, 0, armR); // long cross arm
     bar(-0.5f, high, 0, 0.5f, high, 0, armR); // short cross arms, one each way
     bar(0, high, -0.5f, 0, high, 0.5f, armR);
-    glDisable(GL_TEXTURE_2D); // plain colour for the light
+    plain(1); // plain colour for the light
     colour(0.5f, 0.05f, 0.05f); // dark red when off
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, glow); // glows on its own when on
     glTranslatef(0, h, 0); // up to the top
     ball(0.1f);
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, off); // stop glowing
-    glEnable(GL_TEXTURE_2D);
+    plain(0);
     noTint();
     glPopMatrix(); // restore transform
 }

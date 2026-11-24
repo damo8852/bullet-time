@@ -11,7 +11,8 @@ models, no GLU/GLUT objects.
     make
     ./final
 
-The textures (`*.bmp`) must be next to `final`.
+The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up glyphs
+(random strokes, not a font) used by code vision.
 
 ## Source files
 
@@ -21,10 +22,11 @@ The textures (`*.bmp`) must be next to `final`.
 | `bullet.h` | Shared includes, constants and declarations |
 | `shapes.c` | Texture loading, materials, surfaces of revolution, boxes, bars |
 | `skyline.c` | City blocks of towers with windows, the street below |
+| `code.c` | Code vision: falling code projected on every surface, and glowing columns of code |
 | `rooftop.c` | Roof floor, parapet and railings, layout of the roof |
 | `accessories.c` | AC units, turbine vents, mushroom vents, antennas |
 | `water-tower.c` | Water towers on braced stilts |
-| `neo.c` | The jointed figures: the hero in a long coat with the keyframed dodge, and the shooter |
+| `neo.c` | The jointed figures (fingers, face, boots): the hero in a long coat with collar, lapels and belt, doing the keyframed dodge; and the shooter |
 | `bullets.c` | Bullets with see-through ripple trails, muzzle flash and light, spent casings |
 
 ## Controls
@@ -35,6 +37,7 @@ The textures (`*.bmp`) must be next to `final`.
 | `1` `2` `3`   | Normal speed / bullet time / fast forward |
 | `b`           | Rewind at the current speed     |
 | `j`           | Jump to the dodge, in bullet time |
+| `v`           | Code vision on / off            |
 | `m`           | Cinematic mode on / off: scripted camera shots with their own speeds |
 | `f`           | Next camera: orbit, free, walk  |
 | Arrow keys    | Orbit the view (free/walk: look) |
@@ -63,6 +66,5 @@ bullet, a low shot by the casings, and a pull-away.
 
 ## Remaining work
 
-- "Code vision" mode (scrolling green code on every surface) and falling code columns
 - Shadows and lighting polish
 - Stretch: rain on the rooftop

@@ -36,14 +36,33 @@ GLuint loadBMP(const char *file) {
     return id;
 }
 
-// switch to one of the loaded textures
+int codeVision = 0;
+
+// switch to one of the loaded textures (in code vision everything wears the code)
 void use(int t) {
-    glBindTexture(GL_TEXTURE_2D, tex[t]);
+    glBindTexture(GL_TEXTURE_2D, tex[codeVision ? CODE : t]);
 }
 
-// set surface colour
+// plain colours on (1) or textures back on (0). In code vision the code stays on regardless
+void plain(int on) {
+    if (on && !codeVision) {
+        glDisable(GL_TEXTURE_2D);
+        return;
+    }
+    if (codeVision) use(CODE);
+    glEnable(GL_TEXTURE_2D);
+}
+
+// set surface colour. In code vision everything is dark green glass, brighter for lighter colours,
+// with the glowing code added on top
 void colour(float r, float g, float b) {
     GLfloat c[4] = { r, g, b, 1.0f };
+    if (codeVision) {
+        float l = (r + g + b)/3;
+        c[0] = 0.02f + 0.04f*l;
+        c[1] = 0.07f + 0.16f*l;
+        c[2] = 0.03f + 0.06f*l;
+    }
     glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE, c);
 }
 

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <string.h>
 
 #define PI 3.14159265f
 
@@ -13,9 +14,10 @@
 #define WALL 0.3f
 #define PARA 1.0f
 
-enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, WOOD, NTEX };
+enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, WOOD, CODE, NTEX };
 extern GLuint tex[NTEX]; // final.c
 extern float t;          // scene clock, final.c
+extern int codeVision;   // 1: every surface shows falling code, shapes.c
 #define DODGE 3.0f       // scene time the shot is fired
 #define LOOP 12.0f       // the scene repeats after this many seconds
 #define NSHOTS 4         // shots fired at the hero
@@ -24,6 +26,7 @@ extern const float shotT[NSHOTS]; // scene time of each shot, bullets.c
 // shapes.c
 GLuint loadBMP(const char *file);
 void use(int t);
+void plain(int on);
 void colour(float r, float g, float b);
 void noTint(void);
 void shine(float s, float e);
@@ -46,6 +49,10 @@ void waterTower(float x, float z, float r, float h, float legs);
 
 // skyline.c
 void skyline(void);
+
+// code.c
+void codeSurfaces(void);
+void codeRain(void);
 
 // rooftop.c
 void rooftop(void);
