@@ -51,6 +51,10 @@ void waterTower(float x, float z, float r, float h, float legs);
 // skyline.c
 void skyline(void);
 
+// rain.c
+extern int raining;
+void rain(void);
+
 // code.c
 void codeSurfaces(void);
 void codeRain(void);

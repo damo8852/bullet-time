@@ -22,6 +22,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `bullet.h` | Shared includes, constants and declarations |
 | `shapes.c` | Texture loading, materials, surfaces of revolution, boxes, bars |
 | `skyline.c` | City blocks of towers with windows, the street below |
+| `rain.c` | Rain streaks and splash rings, run off the scene clock |
 | `code.c` | Code vision: falling code projected on every surface, and glowing columns of code |
 | `rooftop.c` | Roof floor, parapet and railings, layout of the roof |
 | `accessories.c` | AC units, turbine vents, mushroom vents, antennas |
@@ -38,6 +39,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `b`           | Rewind at the current speed     |
 | `j`           | Jump to the dodge, in bullet time |
 | `v`           | Code vision on / off            |
+| `n`           | Rain on / off                   |
 | `h`           | Show / hide the controls panel (top right) |
 | `m`           | Cinematic mode on / off: scripted camera shots with their own speeds |
 | `f`           | Next camera: orbit, free, walk  |
@@ -69,4 +71,4 @@ bullet, a low shot by the casings, and a pull-away.
 
 ## Remaining work
 
-- Stretch: rain on the rooftop
+- Stretch goal done: rain on the rooftop (`n`)
