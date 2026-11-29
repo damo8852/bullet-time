@@ -146,6 +146,7 @@ static void help(int w, int h) {
         { "j", "jump to the dodge" },
         { "m", "cinematic mode" },
         { "v", "code vision" },
+        { "n", "rain" },
         { "f", "camera: orbit, free, walk" },
         { "arrows, drag", "look / orbit" },
         { "w a s d", "move (free, walk)" },
@@ -265,6 +266,7 @@ static void draw(void) {
     figure(-6, 0, 90, SHOOTER); // shooter, 10 m away
     shadows();
     shots(); // see-through, so last
+    rain();
     codeRain();
     hud();
     glutSwapBuffers(); // show the finished frame
@@ -344,6 +346,7 @@ static void keyboard(unsigned char key, int x, int y) {
     if (key == '-' || key == '_') dim *= 1.1f;
     if (key == 'v') codeVision = !codeVision; // see the code
     if (key == 'h') showHelp = !showHelp;     // controls panel
+    if (key == 'n') raining = !raining;       // rain on / off
     if (key == 'm') { // cinematic mode on / off, from the top
         freeCam = freeCam == 3 ? 0 : 3;
         fov = 55;
