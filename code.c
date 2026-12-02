@@ -61,10 +61,10 @@ void codeRain(void) {
     glColor3f(0.8f, 0.8f, 0.8f);
     glBegin(GL_QUADS);
     for (i = 0; i < NCOL; i++) {
-        int near = i < 50; // a few fall right through the roof among the figures
-        float a = 2*PI*rnd(&seed), r = near ? 4 + 9*rnd(&seed) : 18 + 55*rnd(&seed);
-        float x = r*cosf(a), z = r*sinf(a), w = near ? 0.12f : 0.3f + 0.4f*rnd(&seed), g = w/WIDE; // g: glyph size
-        float y0 = near ? 0 : -40 + 20*rnd(&seed), y1 = near ? 8 + 8*rnd(&seed) : y0 + 30 + 45*rnd(&seed);
+        int inner = i < 50; // a few fall right through the roof among the figures
+        float a = 2*PI*rnd(&seed), r = inner ? 4 + 9*rnd(&seed) : 18 + 55*rnd(&seed);
+        float x = r*cosf(a), z = r*sinf(a), w = inner ? 0.12f : 0.3f + 0.4f*rnd(&seed), g = w/WIDE; // g: glyph size
+        float y0 = inner ? 0 : -40 + 20*rnd(&seed), y1 = inner ? 8 + 8*rnd(&seed) : y0 + 30 + 45*rnd(&seed);
         float s0 = (int)((17 - WIDE)*rnd(&seed))/16.0f, s1 = s0 + WIDE/16.0f; // a few columns of the sheet
         float t0 = FALL/(16*g)*(1 + 2*rnd(&seed))*t + rnd(&seed), t1 = t0 + (y1 - y0)/g/16; // square glyphs, own speed
         for (k = 0; k < 2; k++) { // along x, then along z
