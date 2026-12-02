@@ -1,6 +1,7 @@
 // shared by every source file: includes, scene constants, and the functions each file provides
 #pragma once
 #include <GL/glut.h>
+#include <GL/glext.h> // GL 1.2+ constants: Windows gl.h stops at GL 1.1
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

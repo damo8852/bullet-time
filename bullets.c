@@ -122,14 +122,14 @@ void shots(void) {
 
     // solid parts first: bullets and casings
     for (i = 0; i < NSHOTS; i++) {
-        float dt = t - shotT[i], d[3], u[3], v[3], far;
+        float dt = t - shotT[i], d[3], u[3], v[3], stop;
         if (dt < 0) continue; // not fired yet
         aimOf(i, d, u, v);
         colour(0.75f, 0.55f, 0.2f); // brass
         shine(0.7f, 60);
         casing(i, dt);
-        far = (ROOF - WALL - rest[0])/d[0]; // bullet stops at the parapet
-        if (BULLET*dt < far) {
+        stop = (ROOF - WALL - rest[0])/d[0]; // bullet stops at the parapet
+        if (BULLET*dt < stop) {
             float p[3];
             for (k = 0; k < 3; k++) p[k] = rest[k] + d[k]*BULLET*dt;
             colour(0.72f, 0.42f, 0.2f); // copper jacket
@@ -145,11 +145,11 @@ void shots(void) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(0); // test against the scene but don't write depth
     for (i = 0; i < NSHOTS; i++) {
-        float dt = t - shotT[i], d[3], u[3], v[3], far, gone, s;
+        float dt = t - shotT[i], d[3], u[3], v[3], stop, gone, s;
         if (dt < 0) continue;
         aimOf(i, d, u, v);
-        far = (ROOF - WALL - rest[0])/d[0];
-        gone = fminf(BULLET*dt, far); // how far the bullet has got
+        stop = (ROOF - WALL - rest[0])/d[0];
+        gone = fminf(BULLET*dt, stop); // how far the bullet has got
         for (s = RING; s < gone; s += RING) { // a ripple left behind at each step along the path
             float age = dt - s/BULLET, c[3];
             if (age > LIFE) continue;
