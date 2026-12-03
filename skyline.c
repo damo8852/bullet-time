@@ -34,7 +34,7 @@ static void windows(float x0, float z0, float x1, float z1, float y0, float y1, 
 }
 
 // what a glass wall reflects, as a sphere map: overcast sky above, a ragged line of dark towers below,
-// already tinted the blue-green of the glass. Made in code, not loaded: index (s,t) is the reflected direction
+// left grey: each tower tints its own glass. Made in code, not loaded: index (s,t) is the reflected direction
 static GLuint skyMap(void) {
     static unsigned char img[128][128][3];
     GLuint id;
@@ -53,7 +53,7 @@ static GLuint skyMap(void) {
                 k[0] = 0.10f + lit; k[1] = 0.14f + lit; k[2] = 0.14f + lit;
             }
             for (c = 0; c < 3; c++) {
-                float v = k[c]*(c == 0 ? 0.8f : 0.95f)*255; // glass tint: less red
+                float v = k[c]*255;
                 img[j][i][c] = v > 255 ? 255 : v < 0 ? 0 : v;
             }
         }
@@ -66,19 +66,22 @@ static GLuint skyMap(void) {
 }
 static GLuint sky; // the sphere map, made before the city is recorded
 
-// one glass panel per storey and bay on the wall from (x0,z0) to (x1,z1), y0 up to y1, facing (nx,nz).
-// gaps between them show the steel frame behind
-static void panels(float x0, float z0, float x1, float z1, float y0, float y1, float nx, float nz) {
+// one window of glass per storey and bay on the wall from (x0,z0) to (x1,z1), y0 up to y1, facing (nx,nz),
+// tinted tint. The frame shows between them: a solid band across each floor slab and thin mullions up the wall.
+// each pane a little darker or lighter than the next, like blinds and rooms behind the glass
+static void panels(float x0, float z0, float x1, float z1, float y0, float y1, float nx, float nz, const float *tint) {
     float len = sqrtf((x1 - x0)*(x1 - x0) + (z1 - z0)*(z1 - z0)), dx = (x1 - x0)/len, dz = (z1 - z0)/len;
-    float y, s, gap = 0.08f, bay = len/ceilf(len/BAY); // bays fit the wall exactly
+    float y, s, gap = 0.15f, sill = 1.0f, bay = len/ceilf(len/BAY); // mullion, slab band height; bays fit the wall
     glNormal3f(nx, 0, nz);
     glBegin(GL_QUADS);
     for (y = y0; y < y1 - 0.5f; y += FLOOR) {
         float top = fminf(y + FLOOR, y1) - gap;
         for (s = 0; s < len - 0.01f; s += bay) {
             float x = x0 + dx*s + 0.03f*nx, z = z0 + dz*s + 0.03f*nz; // just proud of the frame
-            glVertex3f(x + gap*dx, y + gap, z + gap*dz);
-            glVertex3f(x + (bay - gap)*dx, y + gap, z + (bay - gap)*dz);
+            float g = 0.65f + 0.45f*rnd();
+            colour(g*tint[0], g*tint[1], g*tint[2]);
+            glVertex3f(x + gap*dx, y + sill, z + gap*dz);
+            glVertex3f(x + (bay - gap)*dx, y + sill, z + (bay - gap)*dz);
             glVertex3f(x + (bay - gap)*dx, top, z + (bay - gap)*dz);
             glVertex3f(x + gap*dx, top, z + gap*dz);
         }
@@ -86,32 +89,37 @@ static void panels(float x0, float z0, float x1, float z1, float y0, float y1, f
     glEnd();
 }
 
-// glass tower: steel frame box clad on all four sides in mirror glass. The glass reflects the sky map
-// (sphere mapping works out where each corner looks, so the reflection slides as the camera moves)
-// and catches sharp highlights from the key light. In code vision it is just more code
+// glass tower: a pale frame box with a plant room on the roof, clad on all four sides in windows of
+// tinted glass. The glass reflects the sky map (sphere mapping works out where each corner looks, so the
+// reflection slides as the camera moves), is shaded by the lights so the sunny side stands out, and catches
+// sharp highlights from the key light. In code vision it is just more code
 static void glassTower(float x0, float z0, float x1, float z1, float y0, float top) {
+    static const float tints[][3] = { {0.7f,0.85f,1.0f}, {0.7f,1.0f,0.85f}, {1.0f,0.82f,0.62f}, {0.8f,0.82f,0.85f} }; // blue, green, bronze, grey
+    const float *tint = tints[(int)(4*rnd()) & 3];
+    float f = 0.55f + 0.2f*rnd(); // frame: light stone grey to darker steel
+    float cx = (x0 + x1)/2, cz = (z0 + z1)/2, w = 0.3f*(x1 - x0), d = 0.3f*(z1 - z0);
     use(METAL);
-    colour(0.25f, 0.27f, 0.28f); // dark steel frame
+    colour(f, f, 0.97f*f);
     box(x0, y0, z0, x1, top, z1, 3);
+    use(CONCRETE); // plant room on the roof
+    colour(0.8f, 0.8f, 0.78f);
+    box(cx - w, top, cz - d, cx + w, top + 4, cz + d, 2);
     shine(1, 120); // tight, bright glints
     if (codeVision) plain(1);
     else {
         glBindTexture(GL_TEXTURE_2D, sky);
-        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE); // a mirror: the reflection, not lit paint
         glTexGeni(GL_S, GL_TEXTURE_GEN_MODE, GL_SPHERE_MAP);
         glTexGeni(GL_T, GL_TEXTURE_GEN_MODE, GL_SPHERE_MAP);
         glEnable(GL_TEXTURE_GEN_S);
         glEnable(GL_TEXTURE_GEN_T);
     }
-    colour(0.2f, 0.3f, 0.3f);
-    panels(x0, z1, x1, z1, y0, top, 0, 1);  // front
-    panels(x1, z0, x0, z0, y0, top, 0, -1); // back
-    panels(x1, z1, x1, z0, y0, top, 1, 0);  // right
-    panels(x0, z0, x0, z1, y0, top, -1, 0); // left
+    panels(x0, z1, x1, z1, y0, top, 0, 1, tint);  // front
+    panels(x1, z0, x0, z0, y0, top, 0, -1, tint); // back
+    panels(x1, z1, x1, z0, y0, top, 1, 0, tint);  // right
+    panels(x0, z0, x0, z1, y0, top, -1, 0, tint); // left
     if (!codeVision) {
         glDisable(GL_TEXTURE_GEN_S);
         glDisable(GL_TEXTURE_GEN_T);
-        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     }
     shine(0, 1);
     noTint();
