@@ -79,7 +79,7 @@ static Pose agentPose(float t, float x, float z, float *yaw) {
     dz = h[2] - z;
     *yaw = atan2f(dx, dz)*180/PI;
     p.aim = 96 + atan2f(h[1] - 1.45f, sqrtf(dx*dx + dz*dz))*180/PI; // 96 holds the arm level, plus the angle up to it
-    kick = fmodf(t + x, 0.8f); // each agent on his own beat
+    kick = t + x - 0.8f*floorf((t + x)/0.8f); // each agent on his own beat; stays in 0..0.8 even while t + x < 0
     p.aim += 10*expf(-kick*10);
     return p;
 }
