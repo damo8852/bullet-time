@@ -21,7 +21,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `final.c` | Scene clock, cameras, lighting, input, `main` |
 | `bullet.h` | Shared includes, constants and declarations |
 | `shapes.c` | Texture loading, materials, surfaces of revolution, boxes, bars |
-| `skyline.c` | City blocks of towers with windows, the street below |
+| `skyline.c` | City blocks of tall glass towers (sphere-mapped reflections of a generated sky) and masonry towers with windows, the street below |
 | `rain.c` | Rain streaks and splash rings, run off the scene clock |
 | `code.c` | Code vision: falling code projected on every surface, and glowing columns of code |
 | `rooftop.c` | Roof floor, parapet and railings, layout of the roof |
