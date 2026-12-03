@@ -416,7 +416,7 @@ static void reshape(int w, int h) {
 int main(int argc, char **argv) {
     // overcast day, green like the film: key, fill and bounce lights over a low ambient so shapes read
     GLfloat amb[] = { 0.07f, 0.11f, 0.07f, 1 };
-    GLfloat key[] = { 0.82f, 1.0f, 0.74f, 1 }, keySpec[] = { 0.6f, 0.7f, 0.58f, 1 };
+    GLfloat key[] = { 0.95f, 1.08f, 0.86f, 1 }, keySpec[] = { 0.9f, 1.0f, 0.85f, 1 }; // bright enough to glint off the glass
     GLfloat fill[] = { 0.2f, 0.32f, 0.26f, 1 }, bounce[] = { 0.1f, 0.13f, 0.09f, 1 };
     int i;
 
@@ -442,8 +442,8 @@ int main(int argc, char **argv) {
     glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, 0.02f); // fill fades with distance
     glEnable(GL_FOG); // haze over the city, the colour of the sky
     glFogi(GL_FOG_MODE, GL_LINEAR);
-    glFogf(GL_FOG_START, 40);
-    glFogf(GL_FOG_END, 230);
+    glFogf(GL_FOG_START, 60);
+    glFogf(GL_FOG_END, 300); // far enough that the tall towers still read
     glFogfv(GL_FOG_COLOR, (GLfloat[]){ 0.56f, 0.67f, 0.56f, 1 });
     glLightfv(GL_LIGHT2, GL_DIFFUSE, bounce);
     noTint(); // start with no tint
