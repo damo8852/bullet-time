@@ -99,6 +99,9 @@ static void clothes(void) {
     } else if (who == AGENT || who == CHASER) {
         colour(0.13f, 0.13f, 0.15f);
         shine(0.12f, 16);
+    } else if (who == TRINITY) {
+        colour(0.03f, 0.03f, 0.035f);
+        shine(1, 90); // wet-look PVC: sharp, bright highlights
     } else {
         colour(0.07f, 0.07f, 0.08f);
         shine(0.4f, 28); // leather is a bit glossy
@@ -186,7 +189,7 @@ static void arm(int sgn, const Pose *p) {
     glTranslatef(sgn*SHOULDER_X, SHOULDER_Y, 0); // out to this shoulder
     glRotatef(sgn*p->out*k, 0, 0, 1); // away from the body
     glRotatef(p->back - aim + (aim ? 0 : sgn*p->stride), 1, 0, 0); // swings back, forward to aim, or against the stride
-    clothes();
+    if (who == TRINITY) skin(); else clothes(); // her top is sleeveless
     limb(shoulder, elbow - 0.002f, UARM); // upper arm, tucked just inside the forearm
     glTranslatef(0, -UARM, 0); // down to the elbow
     glRotatef(-p->elbow*k, 1, 0, 0); // elbow bent forward
@@ -326,6 +329,13 @@ static void belt(void) {
     box(-0.025f, -0.04f, 0.1f, 0.025f, 0.0f, 0.116f, 1);
 }
 
+// Trinity's high neckline: her top rises in a snug band round the base of the neck (drawn in the chest frame)
+static void neckline(void) {
+    static const float band[] = { 0.064f,0.3f, 0.056f,0.335f, 0.052f,0.365f };
+    clothes();
+    squash(band, 3, 0.9f);
+}
+
 // stand-up collar round the neck and lapels down the front of the coat (drawn in the chest frame)
 static void collar(void) {
     static const float ring[] = { 0.072f,0.29f, 0.077f,0.35f, 0.085f,0.395f }; // flares a little at the top, below the jaw
@@ -372,7 +382,7 @@ static void head(float nod) {
         blob(s*0.034f, 0.146f, 0.088f, 0.024f, 0.0055f, 0.009f);
     if (who == SHOOTER) colour(0.45f, 0.12f, 0.08f); // shooter: rust red knit cap
     else colour(0.05f, 0.04f, 0.035f); // hero: short dark hair
-    shine(who == SHOOTER ? 0.02f : 0.25f, 20);
+    shine(who == SHOOTER ? 0.02f : who == TRINITY ? 0.7f : 0.25f, 20); // her hair slicked back and glossy
     glPushMatrix(); // save current transform
     glTranslatef(0, 0.13f, -0.006f); // over the top of the skull
     glRotatef(-20, 1, 0, 0); // tilt so it sits high at the front, low at the back
@@ -387,7 +397,8 @@ static void head(float nod) {
     colour(0.02f, 0.02f, 0.02f); // sunglasses
     shine(0.9f, 80); // very glossy
     for (s = -1; s <= 1; s += 2) {
-        blob(s*0.035f, 0.122f, 0.098f, 0.027f, 0.016f, 0.007f); // lens
+        if (who == TRINITY) blob(s*0.033f, 0.122f, 0.098f, 0.021f, 0.01f, 0.006f); // small oval lens
+        else blob(s*0.035f, 0.122f, 0.098f, 0.027f, 0.016f, 0.007f); // lens
         bar(s*0.06f, 0.124f, 0.09f, s*0.079f, 0.122f, 0, 0.003f); // arm back to the ear
     }
     bar(-0.012f, 0.126f, 0.104f, 0.012f, 0.126f, 0.104f, 0.003f); // bridge
@@ -418,6 +429,7 @@ static void body(const Pose *p0) {
     glTranslatef(0, CHEST, 0); // up to the base of the chest
     squash(chest, 6, 0.6f);
     if (who == HERO) { collar(); rig(); }
+    if (who == TRINITY) neckline();
     if (who == AGENT) rifleman(&p);
     else { arm(1, &p); arm(-1, &p); }
     head(p.nod);
