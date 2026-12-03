@@ -66,6 +66,40 @@ static GLuint skyMap(void) {
 }
 static GLuint sky; // the sphere map, made before the city is recorded
 
+// every building in the city as a box, so the cameras can be kept out of them
+#define MAXBOX 1024
+static float boxes[MAXBOX][6];
+static int nbox;
+
+// a textured box that the cameras can't enter (recorded once, while the normal city list is made)
+static void block(float x0, float y0, float z0, float x1, float y1, float z1, float s) {
+    if (!codeVision && nbox < MAXBOX) {
+        float b[6] = { x0, y0, z0, x1, y1, z1 };
+        memcpy(boxes[nbox++], b, sizeof b);
+    }
+    box(x0, y0, z0, x1, y1, z1, s);
+}
+
+// 1 if a camera at (x,y,z) would be inside, or within 30 cm of, a building, the street, our roof or a big prop on it
+int solid(float x, float y, float z) {
+    static const float fixed[][6] = {
+        { -ROOF, -STREET, -ROOF, ROOF, 0.3f, ROOF },   // our building, up to just over the roof floor
+        { 8.2f, 0, -4.8f, 11.8f, 9, -1.2f },           // water towers, stilts to finial
+        { -11.5f, 0, -2.5f, -8.5f, 7, 0.5f },
+        { -10.1f, 0, -10.7f, -7.9f, 2, -9.3f },        // AC units
+        { -6.6f, 0, -10.7f, -4.4f, 2, -9.3f },
+        { 9.3f, 0, 5.9f, 10.7f, 2, 8.1f },
+    };
+    const float m = 0.3f, *b;
+    int i, n = sizeof fixed / sizeof *fixed;
+    if (y < -STREET + m) return 1;
+    for (i = 0; i < n + nbox; i++) {
+        b = i < n ? fixed[i] : boxes[i - n];
+        if (x > b[0] - m && x < b[3] + m && y > b[1] - m && y < b[4] + m && z > b[2] - m && z < b[5] + m) return 1;
+    }
+    return 0;
+}
+
 // one window of glass per storey and bay on the wall from (x0,z0) to (x1,z1), y0 up to y1, facing (nx,nz),
 // tinted tint. The frame shows between them: a solid band across each floor slab and thin mullions up the wall.
 // each pane a little darker or lighter than the next, like blinds and rooms behind the glass
@@ -100,10 +134,10 @@ static void glassTower(float x0, float z0, float x1, float z1, float y0, float t
     float cx = (x0 + x1)/2, cz = (z0 + z1)/2, w = 0.3f*(x1 - x0), d = 0.3f*(z1 - z0);
     use(METAL);
     colour(f, f, 0.97f*f);
-    box(x0, y0, z0, x1, top, z1, 3);
+    block(x0, y0, z0, x1, top, z1, 3);
     use(CONCRETE); // plant room on the roof
     colour(0.8f, 0.8f, 0.78f);
-    box(cx - w, top, cz - d, cx + w, top + 4, cz + d, 2);
+    block(cx - w, top, cz - d, cx + w, top + 4, cz + d, 2);
     shine(1, 120); // tight, bright glints
     if (codeVision) plain(1);
     else {
@@ -139,11 +173,11 @@ static void tower(float x0, float z0, float x1, float z1, float top) {
     }
     use(rnd() < 0.5f ? BRICK : CONCRETE);
     colour(0.75f + 0.25f*rnd(), 0.75f + 0.25f*rnd(), 0.75f + 0.2f*rnd()); // each building a slightly different shade
-    box(x0, y0, z0, x1, top, z1, 3);
+    block(x0, y0, z0, x1, top, z1, 3);
     if (rnd() < 0.6f) { // lift room on the roof
         float cx = x0 + (x1 - x0)*(0.2f + 0.4f*rnd()), cz = z0 + (z1 - z0)*(0.2f + 0.4f*rnd());
         use(CONCRETE);
-        box(cx, top, cz, cx + 4, top + 3, cz + 4, 2);
+        block(cx, top, cz, cx + 4, top + 3, cz + 4, 2);
     }
     plain(1); // plain glass
     shine(0.6f, 60); // glossy

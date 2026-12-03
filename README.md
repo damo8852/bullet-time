@@ -44,7 +44,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `n`           | Rain on / off                   |
 | `h`           | Show / hide the controls panel (top right) |
 | `m`           | Cinematic mode on / off: scripted camera shots with their own speeds |
-| `f`           | Next camera: orbit, free, walk  |
+| `f`           | Next camera: orbit, free (flies where you look), walk |
 | Arrow keys    | Orbit the view (free/walk: look) |
 | Mouse drag    | Orbit the view (free: look)     |
 | `+` / `-`     | Zoom in / out (orbit)           |
