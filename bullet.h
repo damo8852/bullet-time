@@ -65,8 +65,9 @@ void rooftop(void);
 void roofProps(void);
 
 // neo.c
-enum { HERO, SHOOTER, AGENT };
+enum { HERO, SHOOTER, AGENT, TRINITY, CHASER };
 void figure(float x, float z, float yaw, int who);
+void runner(int kind, float phase, float aim);
 
 // bullets.c
 void saveView(void);
@@ -81,3 +82,10 @@ int bulletAt(int i, float *p);
 #define HELI_Z 4.0f
 void heliAt(float *p);
 void helicopter(void);
+
+// egg.c: an easter egg on the glass tower one block south-west of ours
+#define EGG_X    -38.0f // middle of the tower
+#define EGG_Z    -38.0f
+#define EGG_HALF 12.0f  // half its width
+#define EGG_TOP  18.0f  // its roof, above ours
+void easterEgg(void);

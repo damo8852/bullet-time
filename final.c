@@ -284,6 +284,7 @@ static void draw(void) {
     skyline();
     rooftop();
     people();
+    easterEgg();
     helicopter();
     shadows();
     shots(); // see-through, so last

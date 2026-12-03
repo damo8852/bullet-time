@@ -174,6 +174,10 @@ void skyline(void) {
             float cx = i*BLOCK, cz = j*BLOCK, half = 8 + 7*rnd(), top;
             float d = sqrtf(cx*cx + cz*cz);
             if (i == 0 && j == 0) continue; // our building
+            if (i == -1 && j == -1) { // the easter egg tower, at a known size: egg.c runs the chase on it
+                glassTower(EGG_X - EGG_HALF, EGG_Z - EGG_HALF, EGG_X + EGG_HALF, EGG_Z + EGG_HALF, -STREET, EGG_TOP);
+                continue;
+            }
             if (d > REACH*BLOCK) continue;  // keep the city round
             top = -10 + 150*rnd()*rnd() + 30*rnd(); // towers rising far above us, a few lower blocks between
             if (d < 1.5f*BLOCK) top = fminf(top - 20, -3); // nearest ring below the roof: the view, the helicopter
