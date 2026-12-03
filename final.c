@@ -51,15 +51,28 @@ static float cinema(float *eye, float *at) {
     static const float shoulderA[] = { -7.4f, 1.8f, 0.7f }, shoulderB[] = { -7.0f, 1.75f, 0.55f }, hero[] = { 4, 1.3f, 0 };
     static const float lowA[] = { -6.3f, 0.2f, 2.8f }, lowB[] = { -5.6f, 0.3f, 2.4f }, lowAt[] = { 4, 0.9f, 0 };
     static const float pullA[] = { 6, 1.5f, 4 }, pullB[] = { 25, 30, 25 }, pullAt[] = { 0, 0.5f, 0 };
+    static const float agentA[] = { -2.2f, 0.9f, 9.6f }, agentB[] = { -1.9f, 1.3f, 9.0f }; // low behind the agent at (-1,8)
     float p[3], u;
     fov = 55; // normal lens unless a shot says otherwise
-    if (t < 2) { // establishing: crane down out of the city onto the roof
-        glide(eye, craneA, craneB, t/2);
+    if (t < 2.2f) { // opening: swing round the helicopter as it holds over the roof, rotors chopping
+        float a = (60 + 50*t/2.2f)*PI/180;
+        heliAt(at);
+        eye[0] = at[0] - 13*cosf(a); eye[1] = at[1] - 1.5f + 0.8f*t; eye[2] = at[2] + 13*sinf(a);
+        fov = 45;
+        return 1;
+    }
+    if (t < DODGE - 3) { // up past an agent's raised gun at the helicopter, creeping in
+        glide(eye, agentA, agentB, (t - 2.2f)/(DODGE - 5.2f));
+        heliAt(at);
+        return 0.6f;
+    }
+    if (t < DODGE - 1) { // crane down out of the city onto the roof
+        glide(eye, craneA, craneB, (t - DODGE + 3)/2);
         glide(at, mid, mid, 0);
         return 1;
     }
     if (t < DODGE - 0.6f) { // over the shooter's shoulder as the gun comes up, creeping in
-        glide(eye, shoulderA, shoulderB, (t - 2)/(DODGE - 2.6f));
+        glide(eye, shoulderA, shoulderB, (t - DODGE + 1)/0.4f);
         glide(at, hero, hero, 0);
         return 0.35f;
     }
@@ -96,6 +109,15 @@ static float cinema(float *eye, float *at) {
     return 1;
 }
 
+// everyone on the roof: the hero, the shooter facing him 10 m away, and the agents firing up at the helicopter
+static void people(void) {
+    figure(4, 0, -90, HERO);
+    figure(-6, 0, 90, SHOOTER);
+    figure(-1, 8, 0, AGENT);
+    figure(-3, -7, 0, AGENT);
+    figure(7, -8, 0, AGENT);
+}
+
 int shadowing = 0;
 static const GLfloat keyDir[] = { -0.5f, 1, 0.4f, 0 }; // key light: directional, from the bright patch of sky
 
@@ -123,8 +145,7 @@ static void shadows(void) {
     glPushMatrix(); // save the camera
     glMultMatrixf(m);
     roofProps();
-    figure(4, 0, -90, HERO);
-    figure(-6, 0, 90, SHOOTER);
+    people();
     glPopMatrix(); // restore the camera
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, codeVision ? GL_ADD : GL_MODULATE);
     glDisable(GL_POLYGON_OFFSET_FILL);
@@ -262,8 +283,8 @@ static void draw(void) {
 
     skyline();
     rooftop();
-    figure(4, 0, -90, HERO); // hero, facing the shooter
-    figure(-6, 0, 90, SHOOTER); // shooter, 10 m away
+    people();
+    helicopter();
     shadows();
     shots(); // see-through, so last
     rain();

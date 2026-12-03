@@ -1,4 +1,4 @@
-// the figures, built from linked body parts: the hero in a long coat with the keyframed dodge, and the shooter
+// the figures, built from linked body parts: the hero in a long coat with the keyframed dodge, the shooter, and the agents
 #include "bullet.h"
 
 #define THIGH 0.46f // limb lengths in metres, about 1.9 m tall overall
@@ -23,7 +23,7 @@ typedef struct {
     float aim;         // right arm raised forward (the shooter's gun arm)
 } Pose;
 
-static int shooter; // 1 while drawing the shooter, who dresses differently and holds the gun
+static int who; // HERO, SHOOTER or AGENT: who is being drawn now, for clothes, gun and glasses
 
 #define STAND { 0,0, 0, 10,6, 22,20, 0 }
 #define FALL  { 62,55, 60, 75,35, 15,0, 30 } // knees bent, body nearly flat behind them
@@ -69,17 +69,35 @@ static Pose shooterPose(float t) {
     return p;
 }
 
+// agent at (x,z): gun arm held straight out at the helicopter, kicking up with a shot every 0.8 s.
+// returns the pose and sets *yaw to face the helicopter
+static Pose agentPose(float t, float x, float z, float *yaw) {
+    Pose p = STAND;
+    float h[3], dx, dz, kick;
+    heliAt(h);
+    dx = h[0] - x;
+    dz = h[2] - z;
+    *yaw = atan2f(dx, dz)*180/PI;
+    p.aim = 96 + atan2f(h[1] - 1.45f, sqrtf(dx*dx + dz*dz))*180/PI; // 96 holds the arm level, plus the angle up to it
+    kick = fmodf(t + x, 0.8f); // each agent on his own beat
+    p.aim += 10*expf(-kick*10);
+    return p;
+}
+
 // skin material
 static void skin(void) {
     colour(0.9f, 0.66f, 0.58f);
     shine(0.12f, 12); // soft, dull highlight
 }
 
-// hero: dark leather. shooter: dull grey wool
+// hero: dark leather. shooter: dull grey wool. agents: charcoal suits
 static void clothes(void) {
-    if (shooter) {
+    if (who == SHOOTER) {
         colour(0.3f, 0.32f, 0.35f);
         shine(0.05f, 8);
+    } else if (who == AGENT) {
+        colour(0.13f, 0.13f, 0.15f);
+        shine(0.12f, 16);
     } else {
         colour(0.07f, 0.07f, 0.08f);
         shine(0.4f, 28); // leather is a bit glossy
@@ -92,7 +110,7 @@ static void pistol(void) {
     shine(0.6f, 50); // oiled steel
     box(-0.014f, -0.23f, 0.035f, 0.014f, -0.03f, 0.075f, 1); // slide and barrel
     box(-0.012f, -0.12f, -0.03f, 0.012f, -0.04f, 0.035f, 1); // grip, mostly hidden in the hand
-    markMuzzle(0, -0.23f, 0.055f);
+    if (who == SHOOTER) markMuzzle(0, -0.23f, 0.055f);
 }
 
 // tapered limb hanging down -y from a ball joint, with a slight muscle bulge
@@ -174,8 +192,8 @@ static void arm(int sgn, const Pose *p) {
     glRotatef(-sgn*p->turn*k, 0, 1, 0); // forearm turns so the palm faces the thigh
     limb(elbow, wrist, FARM); // forearm
     glTranslatef(0, -FARM, 0); // down to the wrist
-    hand(sgn, shooter && sgn < 0 ? 75 : 18); // gun hand grips, the others hang relaxed
-    if (shooter && sgn < 0) pistol();
+    hand(sgn, who != HERO && sgn < 0 ? 75 : 18); // gun hand grips, the others hang relaxed
+    if (who != HERO && sgn < 0) pistol();
     glPopMatrix(); // restore transform
 }
 
@@ -264,17 +282,17 @@ static void head(float nod) {
     shine(0.05f, 10);
     for (s = -1; s <= 1; s += 2)
         blob(s*0.034f, 0.146f, 0.088f, 0.024f, 0.0055f, 0.009f);
-    if (shooter) colour(0.45f, 0.12f, 0.08f); // shooter: rust red knit cap
+    if (who == SHOOTER) colour(0.45f, 0.12f, 0.08f); // shooter: rust red knit cap
     else colour(0.05f, 0.04f, 0.035f); // hero: short dark hair
-    shine(shooter ? 0.02f : 0.25f, 20);
+    shine(who == SHOOTER ? 0.02f : 0.25f, 20);
     glPushMatrix(); // save current transform
     glTranslatef(0, 0.13f, -0.006f); // over the top of the skull
     glRotatef(-20, 1, 0, 0); // tilt so it sits high at the front, low at the back
-    if (shooter) glScalef(0.094f, 0.14f, 0.112f); // knit cap sits lower and looser
+    if (who == SHOOTER) glScalef(0.094f, 0.14f, 0.112f); // knit cap sits lower and looser
     else glScalef(0.088f, 0.125f, 0.108f); // stretch the unit cap to fit the head
     revolve(cap, 5, 20, 1, 1);
     glPopMatrix(); // restore transform
-    if (shooter) { // no glasses
+    if (who == SHOOTER) { // no glasses
         glPopMatrix(); // restore transform
         return;
     }
@@ -288,16 +306,16 @@ static void head(float nod) {
     glPopMatrix(); // restore transform
 }
 
-// figure who (HERO or SHOOTER) in its pose for the scene clock, feet planted on the roof at (x,z),
-// facing yaw degrees (0 faces +z)
-void figure(float x, float z, float yaw, int who) {
+// figure kind (HERO, SHOOTER or AGENT) in its pose for the scene clock, feet planted on the roof at (x,z),
+// facing yaw degrees (0 faces +z). Agents ignore yaw: they turn to track the helicopter
+void figure(float x, float z, float yaw, int kind) {
     static const float hips[] = { 0,-0.1f, 0.13f,-0.08f, 0.175f,0, 0.168f,0.13f };
     static const float belly[] = { 0.16f,-0.03f, 0.155f,0.1f, 0.17f,0.2f };
     static const float chest[] = { 0.165f,-0.03f, 0.19f,0.1f, 0.2f,0.21f, 0.18f,0.28f, 0.1f,0.335f, 0.06f,0.35f };
     Pose p;
     float a, b, hipY;
-    shooter = who == SHOOTER;
-    p = shooter ? shooterPose(t) : poseAt(t);
+    who = kind;
+    p = who == SHOOTER ? shooterPose(t) : who == AGENT ? agentPose(t, x, z, &yaw) : poseAt(t);
     a = p.thigh*PI/180;
     b = p.shin*PI/180;
     hipY = ANKLE + THIGH*cosf(a) + SHIN*cosf(b);
@@ -309,17 +327,17 @@ void figure(float x, float z, float yaw, int who) {
     glTranslatef(0, hipY, SHIN*sinf(b) - THIGH*sinf(a));
     leg(1, &p);
     leg(-1, &p);
-    if (!shooter) coat(&p, hipY);
+    if (who == HERO) coat(&p, hipY);
     glRotatef(-p.lean, 1, 0, 0); // upper body bends back at the hips
     clothes();
     squash(hips, 4, 0.68f);
     glTranslatef(0, WAIST, 0); // up to the waist
     squash(belly, 3, 0.62f);
-    if (!shooter) belt();
+    if (who == HERO) belt();
     clothes(); // back from the buckle's steel
     glTranslatef(0, CHEST, 0); // up to the base of the chest
     squash(chest, 6, 0.6f);
-    if (!shooter) collar();
+    if (who == HERO) collar();
     arm(1, &p);
     arm(-1, &p);
     head(p.nod);

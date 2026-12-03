@@ -1,6 +1,6 @@
 CC     = gcc
 CFLAGS = -Wall -O2
-SRC    = final.c shapes.c rooftop.c accessories.c water-tower.c neo.c bullets.c skyline.c code.c rain.c
+SRC    = final.c shapes.c rooftop.c accessories.c water-tower.c neo.c bullets.c skyline.c code.c rain.c helicopter.c
 
 ifeq ($(shell uname -s),Linux)
 	LIBS = -lglut -lGLU -lGL -lm
