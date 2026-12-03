@@ -20,8 +20,8 @@ extern GLuint tex[NTEX]; // final.c
 extern float t;          // scene clock, final.c
 extern int codeVision;   // 1: every surface shows falling code, shapes.c
 extern int shadowing;    // 1 while drawing the flattened shadow copies, final.c
-#define DODGE 3.0f       // scene time the shot is fired
-#define LOOP 12.0f       // the scene repeats after this many seconds
+#define DODGE 7.0f       // scene time the shot is fired: the helicopter and agents open the scene before it
+#define LOOP 16.0f       // the scene repeats after this many seconds
 #define NSHOTS 4         // shots fired at the hero
 extern const float shotT[NSHOTS]; // scene time of each shot, bullets.c
 
@@ -65,7 +65,7 @@ void rooftop(void);
 void roofProps(void);
 
 // neo.c
-enum { HERO, SHOOTER };
+enum { HERO, SHOOTER, AGENT };
 void figure(float x, float z, float yaw, int who);
 
 // bullets.c
@@ -74,3 +74,10 @@ void markMuzzle(float x, float y, float z);
 void muzzleLight(void);
 void shots(void);
 int bulletAt(int i, float *p);
+
+// helicopter.c: hovers off the east edge of the roof, behind the hero
+#define HELI_X 24.0f
+#define HELI_Y 9.0f
+#define HELI_Z 4.0f
+void heliAt(float *p);
+void helicopter(void);
