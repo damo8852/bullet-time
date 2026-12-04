@@ -69,31 +69,18 @@ random strokes, not a font.
 ## Key design decisions
 
 **Everything runs off one scene clock.** Every moving thing works out its state from
-the time `t` each frame instead of stepping it forward. That includes the dodge, the
-bullets, the casings' fall, the rain, the pigeons and the helicopter. Pause, bullet time,
-fast forward and rewind then only change how fast `t` moves, and nothing can drift or
-get out of sync. The scene loops every 16 s. The helicopter lands as the loop ends, so
-the restart has no jump.
-
-**Closed-form motion instead of simulation.** Casings fall with the projectile formula,
-and their landing time is solved directly. Rain drops are placed by `t` modulo their fall
-time. This is what makes rewind work: a simulation would need its history stored to run
-backwards.
-
-**Seeded randomness, no stored state.** The city, rain, code columns and pigeon timings
-all come from a small seeded random generator (`rnd` in `shapes.c`). Re-seeding gives the
-same values every frame and every run. So the city is the same each time, and the
-drops don't need to be kept in an array.
+the time `t` each frame instead of stepping it forward. Pause, bullet time, fast forward
+and rewind then only change how fast `t` moves, and nothing can drift out of sync. This is
+also why motion uses formulas rather than simulation: casings fall by the projectile
+formula and rain drops by `t` modulo their fall time, so they run backwards with no stored
+history. Random values come from a seeded generator (`rnd`), so the city and the rain come
+out the same every frame and every run.
 
 **Keyframed poses for the dodge.** The figures are jointed: hips, knees, ankles,
 shoulders, elbows, fingers and neck. The dodge is a short list of keyframe poses, blended
 with smoothstep. Tuning a handful of poses is easier than animating each joint on its own
 curve. The agents' arms use two-bone IK (law of cosines), so both hands stay on the rifle
 at any aim.
-
-**Bullets leave the real gun.** The pistol reports its muzzle position while it is drawn.
-The camera is undone from the modelview matrix to get world coordinates. That way bullets,
-flash and light start exactly at the barrel, whatever pose the arm is in.
 
 **Projected shadows with the stencil buffer.** OpenGL 1.1 has no shadow maps. So everything
 on the roof is drawn a second time, flattened onto the floor along the key light, in
@@ -102,28 +89,11 @@ overlapping shadows from darkening twice.
 
 **Sphere-mapped glass.** The glass towers use `GL_SPHERE_MAP` on a sky texture generated in
 code, so reflections slide as the camera moves. Real reflections would need
-render-to-texture, which 1.1 doesn't have. Each pane is a little lighter or darker, so the
-facade reads as rooms and blinds, not one big mirror.
+render-to-texture, which 1.1 doesn't have.
 
 **Code vision by texture generation.** Code vision projects the glyph sheet with eye-linear
 texgen, set right after the camera. The pattern stays fixed in the world instead of
-swimming, and no model needed extra texture coordinates. One switch in `use()` and
-`colour()` turns the whole scene into code.
-
-**See-through parts drawn last.** Bullet trails, the muzzle flash and the code columns are
-drawn after everything solid, with depth writes off, so they don't hide each other. The
-flash is blended additively, like light.
-
-**Display list for the city.** The city never moves and is made of many small panes, so it is
-recorded once in a display list. There are two lists, one normal and one for code vision.
-
-**Simple boxes for camera collision.** Every building and big prop is also recorded as an
-axis-aligned box. The cameras are kept 30 cm outside the boxes. This is simple, fast, and
-good enough for a city of boxes.
-
-**Lighting per vertex.** The fixed pipeline lights per vertex, so large flat surfaces like the
-roof are split into tiles. Otherwise they would light flat. There are three lights (key,
-fill and bounce), plus a point light at the muzzle during each shot.
+swimming, and no model needed extra texture coordinates.
 
 ## Source files
 
