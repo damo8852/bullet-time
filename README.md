@@ -31,6 +31,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `bullets.c` | Bullets with see-through ripple trails, muzzle flash and light, spent casings |
 | `helicopter.c` | The helicopter hovering off the roof, rotors turning on the scene clock |
 | `egg.c` | Easter egg: a rooftop chase on the glass tower to the south-west |
+| `pigeons.c` | A flock of pigeons pecking on the roof and parapet, scattering into the air at the first shot |
 
 ## Controls
 

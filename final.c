@@ -147,6 +147,7 @@ static void shadows(void) {
     glMultMatrixf(m);
     roofProps();
     people();
+    pigeons();
     glPopMatrix(); // restore the camera
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, codeVision ? GL_ADD : GL_MODULATE);
     glDisable(GL_POLYGON_OFFSET_FILL);
@@ -285,6 +286,7 @@ static void draw(void) {
     skyline();
     rooftop();
     people();
+    pigeons();
     easterEgg();
     helicopter();
     shadows();
