@@ -80,6 +80,8 @@ void roofProps(void) {
     vent(3, 11);
     vent(5, 12);
     vent(-3, -12);
+    gooseneck(-7, 11, 0);
+    gooseneck(-13, -6, 90);
     antenna(11.5f, -11.5f, 7);
     antenna(-12, 11.5f, 5);
     waterTower(10, -3, 1.6f, 3.2f, 3.5f);

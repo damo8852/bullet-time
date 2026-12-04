@@ -4,10 +4,9 @@
 // tank of radius r and height h with steel hoops and a cone roof, on stilts legs metres tall
 void waterTower(float x, float z, float r, float h, float legs) {
     float eave = 0.15f, peak = 0.7f*r;         // roof overhang, and how high the cone rises
-    float band = 0.03f, bandH = 0.06f;         // hoop thickness and height
+    float band = 0.03f;                        // hoop: radius of the steel round its middle
     float tank[] = { 0,0, r,0, r,h };          // floor then staves
     float roof[] = { r,h, r+eave,h, 0,h+peak }; // eave underside then cone
-    float hoop[] = { r,0, r+band,0, r+band,bandH, r,bandH }; // thin band around the tank
     float a = 0.75f*r;                         // legs sit at the corners of this square
     float mid = legs/2, top = legs - 0.2f;     // where the braces cross over and end
     float braceR = 0.03f, deck = 0.15f;        // brace thickness, deck thickness
@@ -41,7 +40,7 @@ void waterTower(float x, float z, float r, float h, float legs) {
     for (i = 1; i <= hoops; i++) { // evenly spaced up the tank
         glPushMatrix(); // save current transform
         glTranslatef(0, h*i/(hoops + 1), 0); // up to this hoop
-        revolve(hoop, 4, 32, 4, 1);
+        torus(r + 0.4f*band, band, 2*PI, 40, 8, 4, 1); // steel hoop: a torus hugging the staves
         glPopMatrix(); // restore transform
     }
     use(ROOFTEX);
