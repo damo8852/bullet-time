@@ -17,16 +17,21 @@ static float ease(float u) {
     return u*u*(3 - 2*u);
 }
 
+// 0 sitting on the pad, 1 in the air, easing between
+static float aloft(void) {
+    return ease(t - LIFT)*ease(LOOP - 0.5f - t);
+}
+
 // where the helicopter is at scene time t, which way its nose points (degrees, 0 faces +z, -90 faces our
 // roof) and how far it banks (degrees, into the turn)
 static void flight(float *p, float *yaw, float *bank) {
-    float sit = PAD_Y + SKID, air = ease(t - LIFT)*ease(LOOP - 0.5f - t); // air: 0 on the pad, 1 flying
+    float sit = PAD_Y + SKID, air = aloft();
+    p[2] = 0; // off the circle: level, nose to our roof, on the line through the pad
+    *yaw = -90;
+    *bank = 0;
     if (t < ROUND) { // lift off, climbing fast, drifting in toward our roof
         p[0] = PAD_X + (RING - PAD_X)*ease((t - LIFT)/(ROUND - LIFT));
         p[1] = sit + (CRUISE - sit)*ease((t - LIFT)/2.2f);
-        p[2] = 0;
-        *yaw = -90;
-        *bank = 0;
     } else if (t < HOME) { // once round, easing in and out of the turn, a gentle rise and fall
         float s = (t - ROUND)/(HOME - ROUND), a = 2*PI*ease(s), along = -a*180/PI; // nose along the circle
         p[0] = RING*cosf(a);
@@ -39,9 +44,6 @@ static void flight(float *p, float *yaw, float *bank) {
         float s = (t - HOME)/(LOOP - HOME);
         p[0] = RING + (PAD_X - RING)*ease(s/0.8f);
         p[1] = CRUISE + (sit - CRUISE)*ease(s);
-        p[2] = 0;
-        *yaw = -90;
-        *bank = 0;
     }
     p[0] += 0.3f*air*sinf(0.7f*t); // never quite still in the air
     p[1] += 0.25f*air*sinf(1.3f*t);
@@ -69,7 +71,7 @@ static void rotor(int n, float len, float wide, float spin) {
 
 // the helicopter where flight() puts it, banking into the turn and tipped a little nose down in the air
 void helicopter(void) {
-    float p[3], yaw, bank, air = ease(t - LIFT)*ease(LOOP - 0.5f - t);
+    float p[3], yaw, bank, air = aloft();
     int s;
     flight(p, &yaw, &bank);
     plain(1);

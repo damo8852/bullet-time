@@ -21,7 +21,7 @@ typedef struct {
     float elbow, turn; // elbows: bent forward, and forearm twisted in
     float nod;         // head tipped back
     float aim;         // right arm raised forward (the shooter's gun arm)
-    float run, phase;  // running: 1 or 0, and how far through the stride, radians (left leg forward at pi/2)
+    float phase;       // running: how far through the stride, radians (left leg forward at pi/2); 0 is not running
     float ankle;       // foot rolled toes-down by this much (pushing off), toes-up if negative
 } Pose;
 
@@ -80,7 +80,7 @@ static Pose agentPose(float t, float x, float z, float *yaw) {
     dx = h[0] - x;
     dz = h[2] - z;
     *yaw = atan2f(dx, dz)*180/PI;
-    p.aim = 96 + atan2f(h[1] - 1.45f, sqrtf(dx*dx + dz*dz))*180/PI; // 96 holds the arm level, plus the angle up to it
+    p.aim = atan2f(h[1] - 1.45f, sqrtf(dx*dx + dz*dz))*180/PI; // the angle up to it: rifleman() aims along it
     kick = t + x - 0.8f*floorf((t + x)/0.8f); // each agent on his own beat; stays in 0..0.8 even while t + x < 0
     p.aim += 10*expf(-kick*10);
     return p;
@@ -189,7 +189,7 @@ static void arm(int sgn, const Pose *p) {
     glPushMatrix(); // save current transform
     glTranslatef(sgn*SHOULDER_X, SHOULDER_Y, 0); // out to this shoulder
     glRotatef(sgn*p->out*k, 0, 0, 1); // away from the body
-    glRotatef(p->back - aim + (p->run && !aim ? sgn*48*sinf(p->phase) : 0), 1, 0, 0); // back, forward to aim, or swinging against the legs
+    glRotatef(p->back - aim + (p->phase && !aim ? sgn*48*sinf(p->phase) : 0), 1, 0, 0); // back, forward to aim, or swinging against the legs
     if (who == TRINITY) skin(); else clothes(); // her top is sleeveless
     limb(shoulder, elbow - 0.002f, UARM); // upper arm, tucked just inside the forearm
     glTranslatef(0, -UARM, 0); // down to the elbow
@@ -242,9 +242,9 @@ static void reach(int sgn, const float *w) {
 }
 
 // agent's arms and rifle (drawn in the chest frame): butt in the right shoulder, tipped up by the aim,
-// right hand on the pistol grip, left hand under the handguard. p->aim - 96 is the angle up to the target
+// right hand on the pistol grip, left hand under the handguard. p->aim is the angle up to the target
 static void rifleman(const Pose *p) {
-    float e = (p->aim - 96)*PI/180, c = cosf(e), s = sinf(e);
+    float e = p->aim*PI/180, c = cosf(e), s = sinf(e);
     float b[3] = { -0.12f, SHOULDER_Y - 0.03f, 0.1f }; // butt
     // wrist targets: a point along the bore and below it, raised 7 cm since the hand hangs below the wrist
     float grip[3] = { b[0], b[1] + 0.32f*s - 0.1f*c + 0.07f, b[2] + 0.32f*c + 0.1f*s };   // pistol grip
@@ -385,7 +385,7 @@ static void head(float nod) {
     else colour(0.05f, 0.04f, 0.035f); // hero: short dark hair
     shine(who == SHOOTER ? 0.02f : who == TRINITY ? 0.7f : 0.25f, 20); // her hair slicked back and glossy
     glPushMatrix(); // save current transform
-    glTranslatef(0, who == SHOOTER ? 0.13f : 0.12f, who == SHOOTER ? -0.006f : -0.006f); // over the skull
+    glTranslatef(0, who == SHOOTER ? 0.13f : 0.12f, -0.006f); // over the skull
     glRotatef(who == SHOOTER ? -20 : -30, 1, 0, 0); // tilt: hairline up off the brow at the front, down to the nape behind
     if (who == SHOOTER) glScalef(0.094f, 0.14f, 0.112f); // knit cap sits lower and looser
     else glScalef(0.088f, 0.131f, 0.113f); // hair: a close crop, a centimetre or so proud of the skull
@@ -413,9 +413,9 @@ static void body(const Pose *p0) {
     static const float chest[] = { 0.165f,-0.03f, 0.19f,0.1f, 0.2f,0.21f, 0.212f,0.27f, 0.16f,0.325f, 0.06f,0.355f }; // up to the shoulders
     Pose p = *p0, legs[2] = { *p0, *p0 }; // legs[0] left, legs[1] right
     float a = p.thigh*PI/180, b = p.shin*PI/180, hipY = ANKLE + THIGH*cosf(a) + SHIN*cosf(b), slide = SHIN*sinf(b) - THIGH*sinf(a);
-    float twist = p.run ? 8*sinf(p.phase) : 0; // shoulders turn with the arms
+    float twist = p.phase ? 8*sinf(p.phase) : 0; // shoulders turn with the arms
     int i;
-    if (p.run) { // each leg on its own half of the stride
+    if (p.phase) { // each leg on its own half of the stride
         hipY = 0;
         slide = 0;
         for (i = 0; i < 2; i++) {
@@ -482,7 +482,6 @@ void runner(int kind, float phase) {
     Pose p = STAND;
     who = kind;
     if (phase) {
-        p.run = 1;
         p.phase = phase;
         p.lean = -16;                // leaning into it
         p.out = 8;
