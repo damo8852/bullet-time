@@ -52,10 +52,7 @@ static GLuint skyMap(void) {
                 float lit = fmodf(fabsf(a)*60, 1) < 0.35f ? 0.05f : 0;
                 k[0] = 0.10f + lit; k[1] = 0.14f + lit; k[2] = 0.14f + lit;
             }
-            for (c = 0; c < 3; c++) {
-                float v = k[c]*255;
-                img[j][i][c] = v > 255 ? 255 : v < 0 ? 0 : v;
-            }
+            for (c = 0; c < 3; c++) img[j][i][c] = 255*k[c]; // always inside 0..255
         }
     glGenTextures(1, &id);
     glBindTexture(GL_TEXTURE_2D, id);
