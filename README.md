@@ -7,7 +7,7 @@ Fly the camera anywhere, or sit back and watch the cinematic cut.
 
 All of it is modelled in code with OpenGL 1.1: no imported models, no GLU/GLUT objects.
 
-Also creating this project was super cool and fun. I enjoyed the fact that I could direct my own custom scene from scratch.
+Also doing this project was super cool and fun. I enjoyed the fact that I could direct and create my own custom scene from scratch.
 
 ## Build and run
 
