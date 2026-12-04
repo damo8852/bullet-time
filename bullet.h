@@ -1,7 +1,7 @@
-// shared by every source file: includes, scene constants, and the functions each file provides
+// shared includes, scene constants and declarations
 #pragma once
 #include <GL/glut.h>
-#include <GL/glext.h> // GL 1.2+ constants: Windows gl.h stops at GL 1.1
+#include <GL/glext.h> // GL 1.2+ names (Windows gl.h stops at 1.1)
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,7 @@
 
 #define PI 3.14159265f
 
-// roof is 30x30 m, floor at y = 0, parapet 1 m tall and 0.3 m thick
+// roof 30x30 m, floor at y = 0, parapet 1 m tall, 0.3 m thick
 #define ROOF 15.0f
 #define WALL 0.3f
 #define PARA 1.0f
@@ -18,12 +18,12 @@
 enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, WOOD, CODE, NTEX };
 extern GLuint tex[NTEX]; // final.c
 extern float t;          // scene clock, final.c
-extern int codeVision;   // 1: every surface shows falling code, shapes.c
-extern int shadowing;    // 1 while drawing the flattened shadow copies, final.c
-#define DODGE 7.0f       // scene time the shot is fired: the helicopter and agents open the scene before it
-#define LOOP 16.0f       // the scene repeats after this many seconds
-#define NSHOTS 4         // shots fired at the hero
-extern const float shotT[NSHOTS]; // scene time of each shot, bullets.c
+extern int codeVision;   // code on every surface, shapes.c
+extern int shadowing;    // drawing shadow copies, final.c
+#define DODGE 7.0f       // shot fired (helicopter and agents open the scene first)
+#define LOOP 16.0f       // scene repeats
+#define NSHOTS 4         // shots at the hero
+extern const float shotT[NSHOTS]; // shot times, bullets.c
 
 // shapes.c
 GLuint loadBMP(const char *file);
@@ -79,18 +79,18 @@ void muzzleLight(void);
 void shots(void);
 int bulletAt(int i, float *p);
 
-// helicopter.c: takes off from a helipad on the lower tower next door to the east, circles our building, lands
-#define PAD_X 38.0f  // middle of the helipad tower (one block east)
-#define PAD_Y -6.0f  // its roof, below ours
+// helicopter.c, helipad on the low tower one block east
+#define PAD_X 38.0f  // pad tower middle
+#define PAD_Y -6.0f  // pad roof, below ours
 void heliAt(float *p);
 void helicopter(void);
 
-// egg.c: an easter egg on the glass tower one block south-west of ours
-#define EGG_X    -38.0f // middle of the tower
+// egg.c, chase on the glass tower one block south-west
+#define EGG_X    -38.0f // tower middle
 #define EGG_Z    -38.0f
-#define EGG_HALF 12.0f  // half its width
+#define EGG_HALF 12.0f  // half width
 #define EGG_TOP  18.0f  // its roof, above ours
 void easterEgg(void);
 
-// pigeons.c: a flock on the roof that takes off at the first shot
+// pigeons.c
 void pigeons(void);
