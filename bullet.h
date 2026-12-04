@@ -33,6 +33,7 @@ void colour(float r, float g, float b);
 void noTint(void);
 void shine(float s, float e);
 void revolve(const float *p, int np, int slices, float su, float tv);
+void torus(float R, float r, float arc, int slices, int sides, float su, float tv);
 void cylinder(float r, float h, int slices);
 void ball(float r);
 void blob(float x, float y, float z, float rx, float ry, float rz);
@@ -45,6 +46,7 @@ void acUnit(float x, float z, float rot);
 void turbine(float x, float z, float rate);
 void vent(float x, float z);
 void antenna(float x, float z, float h);
+void gooseneck(float x, float z, float rot);
 
 // water-tower.c
 void waterTower(float x, float z, float r, float h, float legs);

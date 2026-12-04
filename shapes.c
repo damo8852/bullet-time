@@ -126,6 +126,27 @@ void revolve(const float *p, int np, int slices, float su, float tv) {
     }
 }
 
+// torus lying flat round the y axis: tube of radius r whose middle runs round a circle of radius R.
+// arc is how far round it goes (2*PI for a ring, less for a pipe bend starting along +x and turning toward +z).
+// the normal at each point is the direction from the tube's middle line out to the surface.
+// texture: s runs su times round the arc, t runs tv times round the tube
+void torus(float R, float r, float arc, int slices, int sides, float su, float tv) {
+    int i, j, k;
+    for (j = 0; j < sides; j++) { // one band of quads per step round the tube
+        glBegin(GL_QUAD_STRIP);
+        for (i = 0; i <= slices; i++) {
+            float u = arc*i/slices, cu = cosf(u), sn = sinf(u);
+            for (k = j + 1; k >= j; k--) { // far edge of the band first, so the faces point out
+                float v = 2*PI*k/sides, cv = cosf(v), sv = sinf(v), d = R + r*cv;
+                glNormal3f(cv*cu, sv, cv*sn);
+                glTexCoord2f(su*i/slices, tv*k/sides);
+                glVertex3f(d*cu, r*sv, d*sn);
+            }
+        }
+        glEnd();
+    }
+}
+
 // open cylinder up the y axis
 void cylinder(float r, float h, int slices) {
     float p[] = { r,0, r,h }; // straight up the side
