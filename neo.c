@@ -69,7 +69,7 @@ static Pose shooterPose(float t) {
     return p;
 }
 
-// agent at (x,z): gun arm held straight out at the helicopter, kicking up with a shot every 0.8 s.
+// agent at (x,z): rifle raised at the helicopter, kicking up with a shot every 0.8 s.
 // returns the pose and sets *yaw to face the helicopter
 static Pose agentPose(float t, float x, float z, float *yaw) {
     Pose p = STAND;
@@ -195,6 +195,93 @@ static void arm(int sgn, const Pose *p) {
     hand(sgn, who != HERO && sgn < 0 ? 75 : 18); // gun hand grips, the others hang relaxed
     if (who != HERO && sgn < 0) pistol();
     glPopMatrix(); // restore transform
+}
+
+// assault rifle: butt at the origin, barrel along +z, top of the gun +y. About 0.95 m long
+static void rifle(void) {
+    colour(0.06f, 0.06f, 0.065f); // black polymer and parkerised steel
+    shine(0.25f, 25);
+    box(-0.02f, -0.07f, 0.0f, 0.02f, 0.02f, 0.24f, 1);      // stock
+    box(-0.022f, -0.03f, 0.24f, 0.022f, 0.05f, 0.5f, 1);    // receiver
+    box(-0.015f, -0.13f, 0.3f, 0.015f, -0.03f, 0.345f, 1);  // pistol grip
+    box(-0.016f, -0.2f, 0.4f, 0.016f, -0.03f, 0.465f, 1);   // magazine
+    box(-0.027f, -0.025f, 0.5f, 0.027f, 0.045f, 0.76f, 1);  // handguard
+    box(-0.01f, 0.05f, 0.28f, 0.01f, 0.065f, 0.74f, 1);     // rail along the top
+    box(-0.012f, 0.065f, 0.3f, 0.012f, 0.1f, 0.34f, 1);     // rear sight
+    box(-0.006f, 0.045f, 0.72f, 0.006f, 0.09f, 0.74f, 1);   // front sight post
+    bar(0, 0.01f, 0.76f, 0, 0.01f, 0.95f, 0.009f);         // barrel
+    box(-0.012f, -0.002f, 0.92f, 0.012f, 0.022f, 0.96f, 1); // flash hider
+}
+
+// arm from the shoulder (sgn 1 left, -1 right) bent so the wrist lands on point w of the chest frame:
+// turn toward it, then the law of cosines gives the shoulder and elbow angles for upper arm and forearm
+static void reach(int sgn, const float *w) {
+    float v[3] = { w[0] - sgn*SHOULDER_X, w[1] - SHOULDER_Y, w[2] }, L1 = UARM, L2 = FARM;
+    float fwd = sqrtf(v[0]*v[0] + v[2]*v[2]), d = sqrtf(fwd*fwd + v[1]*v[1]), down, in, bend;
+    d = fminf(fmaxf(d, L1 - L2 + 0.05f), 0.98f*(L1 + L2)); // keep it reachable
+    down = atan2f(fwd, -v[1]);                                // angle of the target from straight down
+    in = acosf((L1*L1 + d*d - L2*L2)/(2*L1*d));               // upper arm dips below that line by this much
+    bend = PI - acosf((L1*L1 + L2*L2 - d*d)/(2*L1*L2));       // and the elbow bends forward by this
+    glPushMatrix(); // save current transform
+    glTranslatef(sgn*SHOULDER_X, SHOULDER_Y, 0); // out to this shoulder
+    glRotatef(atan2f(v[0], v[2])*180/PI, 0, 1, 0); // face the target
+    glRotatef(-(down - in)*180/PI, 1, 0, 0); // upper arm forward and up
+    clothes();
+    limb(0.06f, 0.046f, L1);
+    glTranslatef(0, -L1, 0); // down to the elbow
+    glRotatef(-bend*180/PI, 1, 0, 0);
+    limb(0.048f, 0.04f, L2);
+    glTranslatef(0, -L2, 0); // down to the wrist
+    hand(sgn, 70); // gripping
+    glPopMatrix(); // restore transform
+}
+
+// agent's arms and rifle (drawn in the chest frame): butt in the right shoulder, tipped up by the aim,
+// right hand on the pistol grip, left hand under the handguard. p->aim - 96 is the angle up to the target
+static void rifleman(const Pose *p) {
+    float e = (p->aim - 96)*PI/180, c = cosf(e), s = sinf(e);
+    float b[3] = { -0.12f, SHOULDER_Y - 0.03f, 0.1f }; // butt
+    // wrist targets: a point along the bore and below it, raised 7 cm since the hand hangs below the wrist
+    float grip[3] = { b[0], b[1] + 0.32f*s - 0.1f*c + 0.07f, b[2] + 0.32f*c + 0.1f*s };   // pistol grip
+    float fore[3] = { b[0], b[1] + 0.62f*s - 0.04f*c + 0.07f, b[2] + 0.62f*c + 0.04f*s }; // under the handguard
+    reach(-1, grip);
+    reach(1, fore);
+    glPushMatrix(); // save current transform
+    glTranslatef(b[0], b[1], b[2]);
+    glRotatef(-e*180/PI, 1, 0, 0); // tip the barrel up
+    rifle();
+    glPopMatrix(); // restore transform
+}
+
+// one leather strap of the shoulder rig from a to b
+static void strap(const float *a, const float *b) {
+    bar(a[0], a[1], a[2], b[0], b[1], b[2], 0.009f);
+}
+
+// hero's shoulder holster rig (drawn in the chest frame): a strap up over each shoulder, crossing in an X
+// at the back, holding a pistol in a holster under each arm, lying flat, barrel back and grip forward
+static void rig(void) {
+    int s;
+    for (s = -1; s <= 1; s += 2) {
+        float front[] = { s*0.185f, 0.15f, 0.045f }, chest[] = { s*0.13f, 0.3f, 0.055f }, top[] = { s*0.14f, 0.33f, 0 };
+        float back[] = { s*0.1f, 0.3f, -0.075f }, cross[] = { 0, 0.19f, -0.125f }, under[] = { s*0.19f, 0.1f, -0.04f };
+        colour(0.18f, 0.11f, 0.06f); // brown leather
+        shine(0.25f, 20);
+        strap(front, chest);
+        strap(chest, top);
+        strap(top, back);
+        strap(back, cross);
+        strap(under, cross); // under the arm round to the back
+        glPushMatrix(); // save current transform
+        glTranslatef(s*0.205f, 0.13f, 0.06f); // under the arm, grip to the front
+        glRotatef(90, 1, 0, 0);  // barrel points back
+        glRotatef(180, 0, 1, 0); // top of the gun up
+        pistol();
+        colour(0.18f, 0.11f, 0.06f); // holster round the slide, the grip left out
+        shine(0.25f, 20);
+        box(-0.024f, -0.235f, 0.02f, 0.024f, -0.07f, 0.09f, 1);
+        glPopMatrix(); // restore transform
+    }
 }
 
 // long coat hanging from the hips (drawn in the hip frame, not leaning with the body), open at the front.
@@ -337,9 +424,9 @@ void figure(float x, float z, float yaw, int kind) {
     clothes(); // back from the buckle's steel
     glTranslatef(0, CHEST, 0); // up to the base of the chest
     squash(chest, 6, 0.6f);
-    if (who == HERO) collar();
-    arm(1, &p);
-    arm(-1, &p);
+    if (who == HERO) { collar(); rig(); }
+    if (who == AGENT) rifleman(&p);
+    else { arm(1, &p); arm(-1, &p); }
     head(p.nod);
     glPopMatrix(); // restore transform
     shine(0, 1); // no highlights for the rest of the scene
