@@ -189,7 +189,7 @@ static void arm(int sgn, const Pose *p) {
     glPushMatrix(); // save current transform
     glTranslatef(sgn*SHOULDER_X, SHOULDER_Y, 0); // out to this shoulder
     glRotatef(sgn*p->out*k, 0, 0, 1); // away from the body
-    glRotatef(p->back - aim + (p->run && !aim ? sgn*32*sinf(p->phase) : 0), 1, 0, 0); // back, forward to aim, or swinging against the legs
+    glRotatef(p->back - aim + (p->run && !aim ? sgn*48*sinf(p->phase) : 0), 1, 0, 0); // back, forward to aim, or swinging against the legs
     if (who == TRINITY) skin(); else clothes(); // her top is sleeveless
     limb(shoulder, elbow - 0.002f, UARM); // upper arm, tucked just inside the forearm
     glTranslatef(0, -UARM, 0); // down to the elbow
@@ -415,18 +415,23 @@ static void body(const Pose *p0) {
     float a = p.thigh*PI/180, b = p.shin*PI/180, hipY = ANKLE + THIGH*cosf(a) + SHIN*cosf(b), slide = SHIN*sinf(b) - THIGH*sinf(a);
     float twist = p.run ? 8*sinf(p.phase) : 0; // shoulders turn with the arms
     int i;
-    if (p.run) { // each leg on its own half of the stride; the lower foot carries the body, so it bobs
+    if (p.run) { // each leg on its own half of the stride
         hipY = 0;
         slide = 0;
         for (i = 0; i < 2; i++) {
-            float ph = p.phase + i*PI, swing = cosf(ph) > 0 ? cosf(ph) : 0; // swing: leg coming through
-            float h = 10 + 36*sinf(ph), k = 18 + 85*powf(swing, 1.5f);         // hip forward, knee bent
-            float hr = h*PI/180, sr = (h - k)*PI/180;                           // thigh and shin from vertical
+            float ph = p.phase + i*PI, c = cosf(ph);
+            float swing = c > 0 ? c : 0, stance = c < 0 ? -c : 0;    // leg coming through, or carrying the body
+            float h = 12 + 44*sinf(ph);                               // hip: well forward, and back behind
+            float k = 20 + 105*powf(swing, 1.3f) + 25*stance*stance;  // knee folds high through the swing, and
+            float hr = h*PI/180, sr = (h - k)*PI/180;                 // gives as it takes the weight
             legs[i].thigh = h;
             legs[i].shin = k - h;
-            legs[i].ankle = sinf(ph) < 0 ? -35*sinf(ph) : -12*sinf(ph); // toes push off behind, lift in front
-            hipY = fmaxf(hipY, ANKLE + THIGH*cosf(hr) + SHIN*cosf(sr));
+            legs[i].ankle = sinf(ph) < 0 ? -45*sinf(ph) : -15*sinf(ph); // toes drive off behind, lift in front
+            hipY = fmaxf(hipY, ANKLE + THIGH*cosf(hr) + SHIN*cosf(sr)); // the planted foot holds the body up
         }
+        // between one foot leaving and the other landing both are off the ground: thrown up into the air,
+        // highest at the handover, then the bent knee lets it sink back down mid-stance. That's the weight
+        hipY += 0.08f*powf(fabsf(sinf(p.phase)), 4);
     }
     plain(1); // figure uses plain colours
     glPushMatrix(); // save current transform
@@ -479,10 +484,10 @@ void runner(int kind, float phase) {
     if (phase) {
         p.run = 1;
         p.phase = phase;
-        p.lean = -11;                // leaning into it
+        p.lean = -16;                // leaning into it
         p.out = 8;
-        p.elbow = 95; p.turn = 10;   // forearms up, bent at the elbow
-        p.nod = -6;                  // chin level against the lean
+        p.elbow = 90; p.turn = 15;   // forearms up, bent square at the elbow
+        p.nod = -10;                 // chin level against the lean
     }
     body(&p);
 }
