@@ -10,6 +10,8 @@ static const float miss[NSHOTS][2] = { {0,0}, {0.08f,-0.1f}, {-0.05f,0.12f}, {0.
 #define GRAV   4.0f  // casing gravity, slowed like the bullets
 #define RING   0.12f // ripple spacing along the path
 #define LIFE   1.6f  // ripple fade time
+#define CHEST  1.35f // aim height on the hero
+#define SPIN   900   // casing tumble, degrees/s
 
 static float view[16];                        // camera matrix this frame
 static float muzzle[3] = { -5.2f, 1.5f, 0.2f }; // gun now, world coords
@@ -42,7 +44,7 @@ static void unit(float *a, float x, float y, float z) {
 
 // shot i direction (at the chest, a little off) and two unit vectors square to it
 static void aimOf(int i, float *d, float *u, float *v) {
-    unit(d, 4 - rest[0], 1.35f + miss[i][0] - rest[1], miss[i][1] - rest[2]);
+    unit(d, HERO_X - rest[0], CHEST + miss[i][0] - rest[1], miss[i][1] - rest[2]);
     unit(u, -d[2], 0, d[0]);              // d x up: sideways
     unit(v, u[1]*d[2] - u[2]*d[1], u[2]*d[0] - u[0]*d[2], u[0]*d[1] - u[1]*d[0]); // u x d: roughly up
 }
@@ -75,10 +77,10 @@ static void casing(int i, float dt) {
         vel[k] = -0.4f*d[k] + 1.2f*u[k] + (k == 1)*1.6f; // back, right, up
     }
     land = (vel[1] + sqrtf(vel[1]*vel[1] + 2*GRAV*(p[1] - 0.01f)))/GRAV; // time to hit the roof
-    spin = 900*dt;
+    spin = SPIN*dt;
     if (dt > land) { // landed: stop, lie flat
         dt = land;
-        spin = 180*roundf(900*land/180);
+        spin = 180*roundf(SPIN*land/180);
     }
     glPushMatrix();
     glTranslatef(p[0] + vel[0]*dt, p[1] + vel[1]*dt - GRAV*dt*dt/2, p[2] + vel[2]*dt);
@@ -104,13 +106,18 @@ static void ripple(const float *c, const float *u, const float *v, float r, floa
     glEnd();
 }
 
+// distance along d from the gun to the parapet, where bullets stop
+static float stopAt(const float *d) {
+    return (ROOF - WALL - rest[0])/d[0];
+}
+
 // bullet i position in p, 0 if not flying (cinematic camera rides alongside)
 int bulletAt(int i, float *p) {
     float dt = t - shotT[i], d[3], u[3], v[3];
     int k;
     if (dt < 0) return 0;
     aimOf(i, d, u, v);
-    if (BULLET*dt >= (ROOF - WALL - rest[0])/d[0]) return 0; // stopped at the parapet
+    if (BULLET*dt >= stopAt(d)) return 0;
     for (k = 0; k < 3; k++) p[k] = rest[k] + d[k]*BULLET*dt;
     return 1;
 }
@@ -122,16 +129,13 @@ void shots(void) {
 
     // solid parts first
     for (i = 0; i < NSHOTS; i++) {
-        float dt = t - shotT[i], d[3], u[3], v[3], stop;
+        float dt = t - shotT[i], d[3], u[3], v[3], p[3];
         if (dt < 0) continue; // not fired yet
         aimOf(i, d, u, v);
         colour(0.75f, 0.55f, 0.2f); // brass
         shine(0.7f, 60);
         casing(i, dt);
-        stop = (ROOF - WALL - rest[0])/d[0]; // stops at the parapet
-        if (BULLET*dt < stop) {
-            float p[3];
-            for (k = 0; k < 3; k++) p[k] = rest[k] + d[k]*BULLET*dt;
+        if (bulletAt(i, p)) {
             colour(0.72f, 0.42f, 0.2f); // copper jacket
             bar(p[0] - 0.035f*d[0], p[1] - 0.035f*d[1], p[2] - 0.035f*d[2], p[0], p[1], p[2], 0.0065f);
             blob(p[0], p[1], p[2], 0.0065f, 0.0065f, 0.0065f); // nose
@@ -145,11 +149,10 @@ void shots(void) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(0);
     for (i = 0; i < NSHOTS; i++) {
-        float dt = t - shotT[i], d[3], u[3], v[3], stop, gone, s;
+        float dt = t - shotT[i], d[3], u[3], v[3], gone, s;
         if (dt < 0) continue;
         aimOf(i, d, u, v);
-        stop = (ROOF - WALL - rest[0])/d[0];
-        gone = fminf(BULLET*dt, stop); // distance travelled
+        gone = fminf(BULLET*dt, stopAt(d)); // distance travelled
         for (s = RING; s < gone; s += RING) { // a ripple at each step behind it
             float age = dt - s/BULLET, c[3];
             if (age > LIFE) continue;

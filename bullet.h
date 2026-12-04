@@ -14,6 +14,12 @@
 #define ROOF 15.0f
 #define WALL 0.3f
 #define PARA 1.0f
+#define STREET 40.0f            // roof height above the street
+#define SKY 0.56f, 0.67f, 0.56f // overcast green: sky, fog
+
+// face-off along x, 10 m apart
+#define HERO_X 4.0f
+#define SHOOTER_X -6.0f
 
 enum { ROOFTEX, CONCRETE, BRICK, METAL, LOUVER, WOOD, CODE, NTEX };
 extern GLuint tex[NTEX]; // final.c
@@ -26,6 +32,9 @@ extern int shadowing;    // drawing shadow copies, final.c
 extern const float shotT[NSHOTS]; // shot times, bullets.c
 
 // shapes.c
+float ease(float u);
+float wrap(float a, float b);
+float rnd(unsigned *seed);
 GLuint loadBMP(const char *file);
 void use(int t);
 void plain(int on);
