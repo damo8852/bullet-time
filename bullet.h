@@ -68,7 +68,7 @@ void roofProps(void);
 // neo.c
 enum { HERO, SHOOTER, AGENT, TRINITY, CHASER };
 void figure(float x, float z, float yaw, int who);
-void runner(int kind, float phase, float aim);
+void runner(int kind, float phase);
 
 // bullets.c
 void saveView(void);

@@ -21,7 +21,8 @@ typedef struct {
     float elbow, turn; // elbows: bent forward, and forearm twisted in
     float nod;         // head tipped back
     float aim;         // right arm raised forward (the shooter's gun arm)
-    float stride;      // running: legs swing opposite ways by this, arms against them
+    float run, phase;  // running: 1 or 0, and how far through the stride, radians (left leg forward at pi/2)
+    float ankle;       // foot rolled toes-down by this much (pushing off), toes-up if negative
 } Pose;
 
 static int who; // HERO, SHOOTER, AGENT, TRINITY or CHASER: who is being drawn now, for clothes, gun and glasses
@@ -139,14 +140,14 @@ static void leg(int sgn, const Pose *p) {
     float hip = 0.085f, knee = 0.06f, ankle = 0.045f; // limb thickness at each joint
     glPushMatrix(); // save current transform
     glTranslatef(sgn*HIP, 0, 0); // out to this hip
-    glRotatef(-p->thigh - sgn*p->stride, 1, 0, 0); // knee forward, and the running stride
+    glRotatef(-p->thigh, 1, 0, 0); // knee forward
     clothes();
     limb(hip, knee, THIGH); // thigh
     glTranslatef(0, -THIGH, 0); // down to the knee
     glRotatef(p->thigh + p->shin, 1, 0, 0); // bend: shin leans forward by p->shin
     limb(knee, ankle, SHIN); // shin
     glTranslatef(0, -SHIN, 0); // down to the ankle
-    glRotatef(-p->shin, 1, 0, 0); // foot back to flat
+    glRotatef(-p->shin + p->ankle, 1, 0, 0); // foot back to flat, or rolled through the stride
     colour(0.04f, 0.04f, 0.04f); // boot
     shine(0.5f, 40);
     revolve(boot, 3, 16, 1, 1); // shaft round the ankle
@@ -188,7 +189,7 @@ static void arm(int sgn, const Pose *p) {
     glPushMatrix(); // save current transform
     glTranslatef(sgn*SHOULDER_X, SHOULDER_Y, 0); // out to this shoulder
     glRotatef(sgn*p->out*k, 0, 0, 1); // away from the body
-    glRotatef(p->back - aim + (aim ? 0 : sgn*p->stride), 1, 0, 0); // swings back, forward to aim, or against the stride
+    glRotatef(p->back - aim + (p->run && !aim ? sgn*32*sinf(p->phase) : 0), 1, 0, 0); // back, forward to aim, or swinging against the legs
     if (who == TRINITY) skin(); else clothes(); // her top is sleeveless
     limb(shoulder, elbow - 0.002f, UARM); // upper arm, tucked just inside the forearm
     glTranslatef(0, -UARM, 0); // down to the elbow
@@ -370,8 +371,8 @@ static void head(float nod) {
     blob(0, 0.075f, 0.024f, 0.055f, 0.05f, 0.062f); // jaw
     blob(0, 0.105f, 0.098f, 0.012f, 0.024f, 0.016f); // nose
     for (s = -1; s <= 1; s += 2) {
-        blob(s*0.077f, 0.11f, -0.005f, 0.012f, 0.028f, 0.02f); // ears
-        blob(s*0.04f, 0.095f, 0.058f, 0.02f, 0.012f, 0.016f); // cheekbones
+        blob(s*0.074f, 0.108f, -0.005f, 0.009f, 0.024f, 0.015f); // ears, close to the head
+        blob(s*0.04f, 0.097f, 0.06f, 0.017f, 0.01f, 0.012f); // cheekbones, low and flat
     }
     blob(0, 0.04f, 0.055f, 0.026f, 0.02f, 0.022f); // chin
     colour(0.62f, 0.38f, 0.36f); // lips
@@ -384,10 +385,10 @@ static void head(float nod) {
     else colour(0.05f, 0.04f, 0.035f); // hero: short dark hair
     shine(who == SHOOTER ? 0.02f : who == TRINITY ? 0.7f : 0.25f, 20); // her hair slicked back and glossy
     glPushMatrix(); // save current transform
-    glTranslatef(0, 0.13f, -0.006f); // over the top of the skull
-    glRotatef(-20, 1, 0, 0); // tilt so it sits high at the front, low at the back
+    glTranslatef(0, who == SHOOTER ? 0.13f : 0.12f, who == SHOOTER ? -0.006f : -0.006f); // over the skull
+    glRotatef(who == SHOOTER ? -20 : -30, 1, 0, 0); // tilt: hairline up off the brow at the front, down to the nape behind
     if (who == SHOOTER) glScalef(0.094f, 0.14f, 0.112f); // knit cap sits lower and looser
-    else glScalef(0.088f, 0.125f, 0.108f); // stretch the unit cap to fit the head
+    else glScalef(0.088f, 0.131f, 0.113f); // hair: a close crop, a centimetre or so proud of the skull
     revolve(cap, 5, 20, 1, 1);
     glPopMatrix(); // restore transform
     if (who == SHOOTER) { // no glasses
@@ -409,29 +410,47 @@ static void head(float nod) {
 static void body(const Pose *p0) {
     static const float hips[] = { 0,-0.1f, 0.13f,-0.08f, 0.175f,0, 0.168f,0.13f };
     static const float belly[] = { 0.16f,-0.03f, 0.155f,0.1f, 0.17f,0.2f };
-    static const float chest[] = { 0.165f,-0.03f, 0.19f,0.1f, 0.2f,0.21f, 0.18f,0.28f, 0.1f,0.335f, 0.06f,0.35f };
-    Pose p = *p0;
-    float a = p.thigh*PI/180, b = p.shin*PI/180, hipY = ANKLE + THIGH*cosf(a) + SHIN*cosf(b);
+    static const float chest[] = { 0.165f,-0.03f, 0.19f,0.1f, 0.2f,0.21f, 0.212f,0.27f, 0.16f,0.325f, 0.06f,0.355f }; // up to the shoulders
+    Pose p = *p0, legs[2] = { *p0, *p0 }; // legs[0] left, legs[1] right
+    float a = p.thigh*PI/180, b = p.shin*PI/180, hipY = ANKLE + THIGH*cosf(a) + SHIN*cosf(b), slide = SHIN*sinf(b) - THIGH*sinf(a);
+    float twist = p.run ? 8*sinf(p.phase) : 0; // shoulders turn with the arms
+    int i;
+    if (p.run) { // each leg on its own half of the stride; the lower foot carries the body, so it bobs
+        hipY = 0;
+        slide = 0;
+        for (i = 0; i < 2; i++) {
+            float ph = p.phase + i*PI, swing = cosf(ph) > 0 ? cosf(ph) : 0; // swing: leg coming through
+            float h = 10 + 36*sinf(ph), k = 18 + 85*powf(swing, 1.5f);         // hip forward, knee bent
+            float hr = h*PI/180, sr = (h - k)*PI/180;                           // thigh and shin from vertical
+            legs[i].thigh = h;
+            legs[i].shin = k - h;
+            legs[i].ankle = sinf(ph) < 0 ? -35*sinf(ph) : -12*sinf(ph); // toes push off behind, lift in front
+            hipY = fmaxf(hipY, ANKLE + THIGH*cosf(hr) + SHIN*cosf(sr));
+        }
+    }
     plain(1); // figure uses plain colours
     glPushMatrix(); // save current transform
     // hips sit wherever the bent legs put them, so the feet never slide
-    glTranslatef(0, hipY, SHIN*sinf(b) - THIGH*sinf(a));
-    leg(1, &p);
-    leg(-1, &p);
+    glTranslatef(0, hipY, slide);
+    leg(1, &legs[0]);
+    leg(-1, &legs[1]);
     if (who == HERO) coat(&p, hipY);
     glRotatef(-p.lean, 1, 0, 0); // upper body bends back at the hips
     clothes();
     squash(hips, 4, 0.68f);
     glTranslatef(0, WAIST, 0); // up to the waist
+    glRotatef(twist/2, 0, 1, 0); // waist takes half the turn
     squash(belly, 3, 0.62f);
     if (who == HERO) belt();
     clothes(); // back from the buckle's steel
     glTranslatef(0, CHEST, 0); // up to the base of the chest
+    glRotatef(twist/2, 0, 1, 0); // chest the rest
     squash(chest, 6, 0.6f);
     if (who == HERO) { collar(); rig(); }
     if (who == TRINITY) neckline();
     if (who == AGENT) rifleman(&p);
     else { arm(1, &p); arm(-1, &p); }
+    glRotatef(-twist, 0, 1, 0); // head keeps looking ahead
     head(p.nod);
     glPopMatrix(); // restore transform
     shine(0, 1); // no highlights for the rest of the scene
@@ -452,15 +471,18 @@ void figure(float x, float z, float yaw, int kind) {
     glPopMatrix(); // restore transform
 }
 
-// figure kind (TRINITY or CHASER) at the origin facing +z, sprinting with legs at phase radians through
-// the stride (0 stands), gun arm at aim degrees (forward is positive, behind is negative, 0 swings with the run)
-void runner(int kind, float phase, float aim) {
+// figure kind (TRINITY or CHASER) at the origin facing +z. Running if phase isn't 0: phase is radians
+// through the stride (one stride is two steps), and the arms pump against the legs. Standing otherwise
+void runner(int kind, float phase) {
     Pose p = STAND;
-    float go = phase ? 1 : 0;
     who = kind;
-    p.thigh = 25*go; p.shin = 35*go; p.lean = -12*go; // knees up, leaning into it
-    p.elbow = go ? 85 : p.elbow;                       // runner's arms
-    p.stride = 38*sinf(phase);
-    p.aim = aim;
+    if (phase) {
+        p.run = 1;
+        p.phase = phase;
+        p.lean = -11;                // leaning into it
+        p.out = 8;
+        p.elbow = 95; p.turn = 10;   // forearms up, bent at the elbow
+        p.nod = -6;                  // chin level against the lean
+    }
     body(&p);
 }
