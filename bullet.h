@@ -77,10 +77,9 @@ void muzzleLight(void);
 void shots(void);
 int bulletAt(int i, float *p);
 
-// helicopter.c: hovers off the east edge of the roof, behind the hero
-#define HELI_X 24.0f
-#define HELI_Y 9.0f
-#define HELI_Z 4.0f
+// helicopter.c: takes off from a helipad on the lower tower next door to the east, circles our building, lands
+#define PAD_X 38.0f  // middle of the helipad tower (one block east)
+#define PAD_Y -6.0f  // its roof, below ours
 void heliAt(float *p);
 void helicopter(void);
 
