@@ -12,6 +12,10 @@
 #define SHOULDER_X 0.2f  // shoulder out from middle
 #define SHOULDER_Y 0.27f // shoulder up from chest base
 #define NECK  0.33f // neck base up from chest base
+#define GUN_Y 1.45f // agent's rifle height, for aiming
+#define BEAT  0.8f  // agent fires every 0.8 s
+#define RAISE 84    // shooter's arm up at the hero, degrees
+#define KICK  10    // recoil fade rate, 1/s
 
 // joint angles in degrees. all floats, so two poses blend field by field
 typedef struct {
@@ -47,9 +51,7 @@ static Pose poseAt(float t) {
     float u, *a, *b, *o;
     Pose p;
     while (k < NKEYS - 2 && t > keys[k+1].t) k++; // keys[k]..keys[k+1] hold t
-    u = (t - keys[k].t)/(keys[k+1].t - keys[k].t);
-    u = u < 0 ? 0 : u > 1 ? 1 : u;
-    u = u*u*(3 - 2*u); // no jolt at the keys
+    u = ease((t - keys[k].t)/(keys[k+1].t - keys[k].t)); // no jolt at the keys
     a = (float*)&keys[k].p;
     b = (float*)&keys[k+1].p;
     o = (float*)&p;
@@ -61,17 +63,14 @@ static Pose poseAt(float t) {
 // shooter: gun up before the shot, recoil per shot, down at the end
 static Pose shooterPose(float t) {
     Pose p = STAND;
-    float up = (t - (DODGE - 1.5f))/1.0f, down = (t - (DODGE + 6))/1.0f; // a second each
     int i;
-    up = up < 0 ? 0 : up > 1 ? 1 : up;
-    down = down < 0 ? 0 : down > 1 ? 1 : down;
-    p.aim = 84*up*up*(3 - 2*up)*(1 - down*down*(3 - 2*down));
+    p.aim = RAISE*ease(t - (DODGE - 1.5f))*(1 - ease(t - (DODGE + 6))); // up and down take a second each
     for (i = 0; i < NSHOTS; i++) // sharp kick that dies away
-        if (t >= shotT[i]) p.aim += 12*expf(-(t - shotT[i])*10);
+        if (t >= shotT[i]) p.aim += 12*expf(-(t - shotT[i])*KICK);
     return p;
 }
 
-// agent at (x,z): rifle at the helicopter, kick every 0.8 s, *yaw set to face it
+// agent at (x,z): rifle at the helicopter, kick every BEAT, *yaw set to face it
 static Pose agentPose(float t, float x, float z, float *yaw) {
     Pose p = STAND;
     float h[3], dx, dz, kick;
@@ -79,9 +78,9 @@ static Pose agentPose(float t, float x, float z, float *yaw) {
     dx = h[0] - x;
     dz = h[2] - z;
     *yaw = atan2f(dx, dz)*180/PI;
-    p.aim = atan2f(h[1] - 1.45f, sqrtf(dx*dx + dz*dz))*180/PI; // angle up to it, for rifleman()
-    kick = t + x - 0.8f*floorf((t + x)/0.8f); // own beat each, 0..0.8 even for negative t + x
-    p.aim += 10*expf(-kick*10);
+    p.aim = atan2f(h[1] - GUN_Y, sqrtf(dx*dx + dz*dz))*180/PI; // angle up to it, for rifleman()
+    kick = wrap(t + x, BEAT); // own beat each (offset by x)
+    p.aim += 10*expf(-kick*KICK);
     return p;
 }
 
@@ -254,6 +253,12 @@ static void rifleman(const Pose *p) {
     glPopMatrix();
 }
 
+// rig and holster leather
+static void leather(void) {
+    colour(0.18f, 0.11f, 0.06f); // brown
+    shine(0.25f, 20);
+}
+
 // one rig strap from a to b
 static void strap(const float *a, const float *b) {
     bar(a[0], a[1], a[2], b[0], b[1], b[2], 0.009f);
@@ -265,8 +270,7 @@ static void rig(void) {
     for (s = -1; s <= 1; s += 2) {
         float front[] = { s*0.185f, 0.15f, 0.045f }, chest[] = { s*0.13f, 0.3f, 0.055f }, top[] = { s*0.14f, 0.33f, 0 };
         float back[] = { s*0.1f, 0.3f, -0.075f }, cross[] = { 0, 0.19f, -0.125f }, under[] = { s*0.19f, 0.1f, -0.04f };
-        colour(0.18f, 0.11f, 0.06f); // brown leather
-        shine(0.25f, 20);
+        leather();
         strap(front, chest);
         strap(chest, top);
         strap(top, back);
@@ -277,8 +281,7 @@ static void rig(void) {
         glRotatef(90, 1, 0, 0);  // barrel back
         glRotatef(180, 0, 1, 0); // top up
         pistol();
-        colour(0.18f, 0.11f, 0.06f); // holster, grip left out
-        shine(0.25f, 20);
+        leather(); // holster, grip left out
         box(-0.024f, -0.235f, 0.02f, 0.024f, -0.07f, 0.09f, 1);
         glPopMatrix();
     }

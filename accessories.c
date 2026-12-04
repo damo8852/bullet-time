@@ -90,8 +90,7 @@ void gooseneck(float x, float z, float rot) {
 // mast h tall with cross arms, blinking red light on top
 void antenna(float x, float z, float h) {
     float period = 2, onTime = 0.3f;              // blink every 2 s, on 0.3 s
-    float phase = t - period*floorf(t/period);    // right for negative t too (rewind)
-    float blink = phase < onTime ? 1 : 0;
+    float blink = wrap(t, period) < onTime ? 1 : 0;
     float low = h - 1.5f, high = h - 0.8f;        // cross arm heights
     float armR = 0.025f;
     GLfloat glow[] = { blink, 0, 0, 1 }, off[] = { 0, 0, 0, 1 };

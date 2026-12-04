@@ -1,5 +1,22 @@
-// textures, materials, basic shapes
+// small helpers, textures, materials, basic shapes
 #include "bullet.h"
+
+// smoothstep 0..1, clamped (no jolt at the ends)
+float ease(float u) {
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    return u*u*(3 - 2*u);
+}
+
+// a mod b, 0..b even for negative a (rewind)
+float wrap(float a, float b) {
+    return a - b*floorf(a/b);
+}
+
+// repeatable random 0..1 (same city and drops every run, no stored state)
+float rnd(unsigned *seed) {
+    *seed = *seed*1103515245u + 12345u; // classic C library constants
+    return (*seed >> 16 & 0x7fff)/32767.0f;
+}
 
 // load 24-bit BMP to texture
 GLuint loadBMP(const char *file) {
@@ -7,6 +24,7 @@ GLuint loadBMP(const char *file) {
     int w, ht, n, i;
     GLuint id;
     FILE *f = fopen(file, "rb");
+    // header: pixel offset at 10, width 18, height 22, bits per pixel 28
     if (!f || fread(h, 1, 54, f) != 54 || h[0] != 'B' || h[1] != 'M' || h[28] != 24) {
         fprintf(stderr, "cannot load %s (need 24-bit BMP)\n", file);
         exit(1);

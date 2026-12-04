@@ -22,97 +22,111 @@ GLuint tex[NTEX];
 
 // camera speeds
 #define TURN 90      // arrow keys, degrees/s
-#define WALK 3       // walk camera, m/s
-#define FLY  10      // free camera, m/s (towers are 170 m, walking pace felt stuck)
+#define WALK_SPEED 3 // walk camera, m/s
+#define FLY_SPEED 10 // free camera, m/s (towers are 170 m, walking pace felt stuck)
 #define DRAG 0.3f    // mouse, degrees per pixel
+#define ZOOM 1.1f    // orbit distance per + or - press
 #define MAXPITCH 85  // gluLookAt breaks looking straight up or down
 #define EYE 1.7f     // walking eye height
 #define EDGE (ROOF - WALL - 0.3f) // walking stops short of the parapet
 
 // view settings
+#define LENS 55 // normal field of view, degrees
 static float azim = AZIM0, elev = ELEV0, dim = DIM0; // orbit
-static float fov = 55;                       // cinematic mode zooms it
-static int freeCam = 0;                      // 0 orbit, 1 free, 2 walk, 3 cinematic
+static float fov = LENS;                     // cinematic mode zooms it
+enum { ORBIT, FREE, WALK, CINEMA };          // camera modes, f cycles the first three
+static int mode = ORBIT;
 static float cx, cy, cz, cyaw, cpitch;       // free camera position, heading, pitch
-static unsigned char held[512];              // held keys: ASCII, arrows at 256 + code
+#define ARROW 256                            // arrow keys stored after the ASCII keys
+static unsigned char held[2*ARROW];          // held keys: ASCII, then arrows
 static int mouseX, mouseY;                   // last drag position
 
 // p = a + u*(b - a), u eased in and out
 static void glide(float *p, const float *a, const float *b, float u) {
     int i;
-    u = u < 0 ? 0 : u > 1 ? 1 : u;
-    u = u*u*(3 - 2*u);
+    u = ease(u);
     for (i = 0; i < 3; i++) p[i] = a[i] + u*(b[i] - a[i]);
 }
+
+// cinematic shot ends, seconds (each shot starts where the last one ended)
+#define HELI_END   2.2f           // round the helicopter
+#define AGENT_END  (DODGE - 3)    // past an agent
+#define CRANE_END  (DODGE - 1)    // crane down
+#define OVER_END   (DODGE - 0.6f) // over the shoulder, then the dolly zoom to DODGE
+#define CIRCLE_END (DODGE + 2.6f) // bullet time circle
+#define RIDE_END   (DODGE + 3.9f) // beside the bullet
+#define LOW_END    (DODGE + 6)    // by the casings, then pull away to LOOP
+#define JOLT       0.12f          // camera shake per shot, seconds
+#define SCOPE      2.39f          // cinema widescreen, width:height
 
 // cinematic mode: a scripted shot per stretch of the clock. sets eye and target, returns the clock
 // speed for the shot (scripting off t means the shots replay exactly every loop)
 static float cinema(float *eye, float *at) {
     static const float craneA[] = { 45, 35, 40 }, craneB[] = { 9, 2.5f, 7 }, mid[] = { -1, 1.2f, 0 };
-    static const float shoulderA[] = { -7.4f, 1.8f, 0.7f }, shoulderB[] = { -7.0f, 1.75f, 0.55f }, hero[] = { 4, 1.3f, 0 };
-    static const float lowA[] = { -6.3f, 0.2f, 2.8f }, lowB[] = { -5.6f, 0.3f, 2.4f }, lowAt[] = { 4, 0.9f, 0 };
+    static const float shoulderA[] = { -7.4f, 1.8f, 0.7f }, shoulderB[] = { -7.0f, 1.75f, 0.55f }, hero[] = { HERO_X, 1.3f, 0 };
+    static const float lowA[] = { -6.3f, 0.2f, 2.8f }, lowB[] = { -5.6f, 0.3f, 2.4f }, lowAt[] = { HERO_X, 0.9f, 0 };
     static const float pullA[] = { 6, 1.5f, 4 }, pullB[] = { 25, 30, 25 }, pullAt[] = { 0, 0.5f, 0 };
     static const float agentA[] = { -2.2f, 0.9f, 9.6f }, agentB[] = { -1.9f, 1.3f, 9.0f }; // behind the agent at (-1,8)
     float p[3], u;
-    fov = 55; // normal lens
-    if (t < 2.2f) { // round the helicopter lifting off
-        float a = (60 + 50*t/2.2f)*PI/180;
+    fov = LENS;
+    if (t < HELI_END) { // round the helicopter lifting off, 13 m out
+        float a = (60 + 50*t/HELI_END)*PI/180;
         heliAt(at);
         eye[0] = at[0] - 13*cosf(a); eye[1] = at[1] + 1.0f + 0.6f*t; eye[2] = at[2] + 13*sinf(a);
         fov = 45;
         return 1;
     }
-    if (t < DODGE - 3) { // up past an agent's gun at it
-        glide(eye, agentA, agentB, (t - 2.2f)/(DODGE - 5.2f));
+    if (t < AGENT_END) { // up past an agent's gun at it
+        glide(eye, agentA, agentB, (t - HELI_END)/(AGENT_END - HELI_END));
         heliAt(at);
         return 0.6f;
     }
-    if (t < DODGE - 1) { // crane down onto the roof
-        glide(eye, craneA, craneB, (t - DODGE + 3)/2);
+    if (t < CRANE_END) { // crane down onto the roof
+        glide(eye, craneA, craneB, (t - AGENT_END)/(CRANE_END - AGENT_END));
         glide(at, mid, mid, 0);
         return 1;
     }
-    if (t < DODGE - 0.6f) { // over the shooter's shoulder
-        glide(eye, shoulderA, shoulderB, (t - DODGE + 1)/0.4f);
+    if (t < OVER_END) { // over the shooter's shoulder
+        glide(eye, shoulderA, shoulderB, (t - CRANE_END)/(OVER_END - CRANE_END));
         glide(at, hero, hero, 0);
         return 0.35f;
     }
     if (t < DODGE) { // dolly zoom: pull back while zooming in, face holds its size, background stretches
-        float s = (t - DODGE + 0.6f)/0.6f, d = 1.2f + 2.6f*s*s;
-        eye[0] = 4 - d; eye[1] = 1.74f; eye[2] = 0.05f;
-        at[0] = 4; at[1] = 1.72f; at[2] = 0;
+        float s = (t - OVER_END)/(DODGE - OVER_END), d = 1.2f + 2.6f*s*s;
+        eye[0] = HERO_X - d; eye[1] = 1.74f; eye[2] = 0.05f;
+        at[0] = HERO_X; at[1] = 1.72f; at[2] = 0;
         fov = 2*atanf(0.32f/d)*180/PI; // 0.32 m of face fills the frame
         return 0.5f;
     }
-    if (t < DODGE + 2.6f) { // bullet time: full circle round the dodge
-        float s = (t - DODGE)/2.6f, a = (-180 + 360*s)*PI/180, h = 1.5f - 0.6f*s, r = 3.2f - 0.6f*s, shake = 0;
+    if (t < CIRCLE_END) { // bullet time: full circle round the dodge
+        float s = (t - DODGE)/(CIRCLE_END - DODGE), a = (-180 + 360*s)*PI/180, h = 1.5f - 0.6f*s, r = 3.2f - 0.6f*s, shake = 0;
         int i;
         for (i = 0; i < NSHOTS; i++) // jolt per shot
-            if (t >= shotT[i] && t < shotT[i] + 0.12f) shake = 0.03f*(1 - (t - shotT[i])/0.12f);
-        eye[0] = 4.3f + r*cosf(a); eye[1] = h + shake*sinf(t*170); eye[2] = r*sinf(a) + shake*cosf(t*130);
-        at[0] = 4.3f; at[1] = 1.3f - 0.45f*s; at[2] = 0; // follow him down
+            if (t >= shotT[i] && t < shotT[i] + JOLT) shake = 0.03f*(1 - (t - shotT[i])/JOLT);
+        eye[0] = HERO_X + 0.3f + r*cosf(a); eye[1] = h + shake*sinf(t*170); eye[2] = r*sinf(a) + shake*cosf(t*130);
+        at[0] = HERO_X + 0.3f; at[1] = 1.3f - 0.45f*s; at[2] = 0; // follow him down (he falls back 0.3 m)
         return s < 0.06f ? 0.5f - 6.5f*s : 0.11f; // slam to a crawl as the gun fires
     }
-    if (t < DODGE + 3.9f && bulletAt(NSHOTS - 1, p)) { // ride beside the last bullet
+    if (t < RIDE_END && bulletAt(NSHOTS - 1, p)) { // ride beside the last bullet
         eye[0] = p[0] - 0.5f; eye[1] = p[1] + 0.15f; eye[2] = p[2] + 0.45f;
         at[0] = p[0] + 1; at[1] = p[1] - 0.1f; at[2] = p[2];
         return 0.3f;
     }
-    if (t < DODGE + 6) { // low by the casings
-        glide(eye, lowA, lowB, (t - DODGE - 3.9f)/2.1f);
+    if (t < LOW_END) { // low by the casings
+        glide(eye, lowA, lowB, (t - RIDE_END)/(LOW_END - RIDE_END));
         glide(at, lowAt, lowAt, 0);
         return 1;
     }
-    u = (t - DODGE - 6)/(LOOP - DODGE - 6); // pull away over the city
+    u = (t - LOW_END)/(LOOP - LOW_END); // pull away over the city
     glide(eye, pullA, pullB, u);
     glide(at, pullAt, pullAt, 0);
     return 1;
 }
 
-// everyone on the roof: hero, shooter 10 m away, agents at the helicopter
+// everyone on the roof: hero, shooter, agents at the helicopter
 static void people(void) {
-    figure(4, 0, -90, HERO);
-    figure(-6, 0, 90, SHOOTER);
+    figure(HERO_X, 0, -90, HERO);
+    figure(SHOOTER_X, 0, 90, SHOOTER);
     figure(-1, 8, 0, AGENT);
     figure(-3, -7, 0, AGENT);
     figure(7, -8, 0, AGENT);
@@ -156,6 +170,8 @@ static void shadows(void) {
 }
 
 static int showHelp = 1; // controls panel, h hides
+#define MARGIN 10           // text in from the window edge, pixels
+#define GREEN 0.4f, 1, 0.4f  // terminal green
 
 // controls panel top right, or a one-line hint
 static void help(int w, int h) {
@@ -176,19 +192,19 @@ static void help(int w, int h) {
         { "r   q", "reset, quit" },
     };
     static const char *hint[2] = { "h", "show controls" };
-    int i, k, n = showHelp ? sizeof lines / sizeof *lines : 1, lh = 16, pw = 250;
-    int x = w - pw - 10, top = h - 10 - (freeCam == 3 ? (h - w/2.39f)/2 : 0); // below the cinema bar
-    if (top > h - 10) top = h - 10;
+    int i, k, n = showHelp ? sizeof lines / sizeof *lines : 1, lh = 16, pw = 250, col = 90; // line height, panel width, action column
+    int x = w - pw - MARGIN, top = h - MARGIN - (mode == CINEMA ? (h - w/SCOPE)/2 : 0); // below the cinema bar
+    if (top > h - MARGIN) top = h - MARGIN;
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glColor4f(0, 0.05f, 0, 0.6f); // see-through panel
-    glRecti(x - 8, top - n*lh - 8, w - 10, top + 2);
+    glRecti(x - 8, top - n*lh - 8, w - MARGIN, top + 2);
     glDisable(GL_BLEND);
-    glColor3f(0.4f, 1, 0.4f);
+    glColor3f(GREEN);
     for (i = 0; i < n; i++)
         for (k = 0; k < 2; k++) { // key column, action column
             const char *c = showHelp ? lines[i][k] : hint[k];
-            glRasterPos2i(x + 90*k, top - (i + 1)*lh + 3);
+            glRasterPos2i(x + col*k, top - (i + 1)*lh + 3);
             for (; *c; c++) glutBitmapCharacter(GLUT_BITMAP_HELVETICA_12, *c);
         }
 }
@@ -196,8 +212,8 @@ static void help(int w, int h) {
 // clock and camera mode bottom left, cinema bars and slow-mo tint
 static void hud(void) {
     char buf[80], *c;
-    float eye[3], at[3], r = freeCam == 3 ? cinema(eye, at) : rate; // shots set their own speed
-    int w = glutGet(GLUT_WINDOW_WIDTH), h = glutGet(GLUT_WINDOW_HEIGHT), bar = (h - w/2.39f)/2;
+    float eye[3], at[3], r = mode == CINEMA ? cinema(eye, at) : rate; // shots set their own speed
+    int w = glutGet(GLUT_WINDOW_WIDTH), h = glutGet(GLUT_WINDOW_HEIGHT), bar = (h - w/SCOPE)/2;
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_DEPTH_TEST); // always on top
@@ -209,7 +225,7 @@ static void hud(void) {
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
     glLoadIdentity();
-    if (freeCam == 3) { // green cast while time crawls, 2.39:1 bars
+    if (mode == CINEMA) { // green cast while time crawls, widescreen bars
         if (r < 0.3f) {
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -224,11 +240,11 @@ static void hud(void) {
         }
     }
     snprintf(buf, sizeof buf, "t = %.2f  %s x%.2f  %s", t, paused ? "PAUSED" : r < 0 ? "rewind" : "play",
-             fabsf(r), (const char*[]){ "orbit", "free camera", "walk", "cinematic" }[freeCam]);
+             fabsf(r), (const char*[]){ "orbit", "free camera", "walk", "cinematic" }[mode]);
     if (codeVision) strcat(buf, "  CODE");
     help(w, h);
-    glColor3f(0.4f, 1, 0.4f); // green
-    glRasterPos2i(10, 10);
+    glColor3f(GREEN);
+    glRasterPos2i(MARGIN, MARGIN);
     for (c = buf; *c; c++)
         glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, *c);
     glPopMatrix();
@@ -246,7 +262,7 @@ static void projection(void) {
     float aspect = (float)glutGet(GLUT_WINDOW_WIDTH) / glutGet(GLUT_WINDOW_HEIGHT);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    gluPerspective(fov, aspect, freeCam ? 0.05f : dim/20, 4*dim + 400); // close near plane when flying, far enough for the city
+    gluPerspective(fov, aspect, mode != ORBIT ? 0.05f : dim/20, 4*dim + 400); // close near plane when flying, far enough for the city
     glMatrixMode(GL_MODELVIEW);
 }
 
@@ -257,19 +273,19 @@ static void draw(void) {
     GLfloat bounce[] = { 0, -1, 0, 0 }; // up off the roof
 
     if (codeVision) glClearColor(0, 0, 0, 1); // black void
-    else glClearColor(0.56f, 0.67f, 0.56f, 1); // overcast sky
+    else glClearColor(SKY, 1);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-    if (freeCam == 3) { // shot may zoom the lens
+    if (mode == CINEMA) { // shot may zoom the lens
         float eye[3], at[3];
         cinema(eye, at);
         projection();
     }
     glLoadIdentity();
-    if (freeCam == 3) { // scripted shot
+    if (mode == CINEMA) { // scripted shot
         float eye[3], at[3];
         cinema(eye, at);
         gluLookAt(eye[0], eye[1], eye[2], at[0], at[1], at[2],  0, 1, 0);
-    } else if (freeCam) { // heading and pitch
+    } else if (mode != ORBIT) { // heading and pitch
         float y = cyaw*PI/180, p = cpitch*PI/180;
         gluLookAt(cx, cy, cz, cx + cosf(p)*sinf(y), cy + sinf(p), cz - cosf(p)*cosf(y),  0, 1, 0);
     } else // orbit the roof middle
@@ -316,26 +332,26 @@ static void idle(void) {
     int ms = glutGet(GLUT_ELAPSED_TIME);
     float dt = (ms - lastMs)/1000.0f; // seconds since last frame
     float turn = TURN*dt;
-    float lr = held[256+GLUT_KEY_RIGHT] - held[256+GLUT_KEY_LEFT]; // -1, 0, 1
-    float ud = held[256+GLUT_KEY_UP] - held[256+GLUT_KEY_DOWN];
-    if (freeCam == 3) { // shots set the speed
+    float lr = held[ARROW + GLUT_KEY_RIGHT] - held[ARROW + GLUT_KEY_LEFT]; // -1, 0, 1
+    float ud = held[ARROW + GLUT_KEY_UP] - held[ARROW + GLUT_KEY_DOWN];
+    if (mode == CINEMA) { // shots set the speed
         float eye[3], at[3];
         if (!paused) t += cinema(eye, at)*dt;
     } else if (!paused) t += rate*dt;
     if (t >= LOOP) t -= LOOP; // loop both ways
     if (t < 0) t += LOOP;
     lastMs = ms;
-    if (freeCam) { // arrows look, WASD move (free: forward is where you look), E/C up/down
-        float y = cyaw*PI/180, p = cpitch*PI/180, step = (freeCam == 1 ? FLY : WALK)*dt;
+    if (mode != ORBIT) { // arrows look, WASD move (free: forward is where you look), E/C up/down
+        float y = cyaw*PI/180, p = cpitch*PI/180, step = (mode == FREE ? FLY_SPEED : WALK_SPEED)*dt;
         float fw = held['w'] - held['s'], side = held['d'] - held['a'], up = held['e'] - held['c'];
-        float flat = freeCam == 1 ? cosf(p) : 1, nx, ny, nz; // walking stays level
+        float flat = mode == FREE ? cosf(p) : 1, nx, ny, nz; // walking stays level
         cyaw += lr*turn;
         cpitch += ud*turn;
         clampPitch(&cpitch);
         nx = cx + step*(fw*flat*sinf(y) + side*cosf(y));
         nz = cz + step*(-fw*flat*cosf(y) + side*sinf(y));
-        ny = cy + step*(up + (freeCam == 1 ? fw*sinf(p) : 0));
-        if (freeCam == 2) { // walking: eye height, inside the parapet
+        ny = cy + step*(up + (mode == FREE ? fw*sinf(p) : 0));
+        if (mode == WALK) { // walking: eye height, inside the parapet
             ny = EYE;
             nx = nx > EDGE ? EDGE : nx < -EDGE ? -EDGE : nx;
             nz = nz > EDGE ? EDGE : nz < -EDGE ? -EDGE : nz;
@@ -358,8 +374,8 @@ static void idle(void) {
 }
 
 // arrow pressed / released
-static void special(int key, int x, int y) { held[256 + key] = 1; }
-static void specialUp(int key, int x, int y) { held[256 + key] = 0; }
+static void special(int key, int x, int y) { held[ARROW + key] = 1; }
+static void specialUp(int key, int x, int y) { held[ARROW + key] = 0; }
 
 // key released
 static void keyUp(unsigned char key, int x, int y) { held[tolower(key)] = 0; }
@@ -374,25 +390,25 @@ static void keyboard(unsigned char key, int x, int y) {
     if (key == '3') rate = FAST;          // fast forward
     if (key == 'b') rate = -fabsf(rate);  // rewind at current speed
     if (key == 'j') { t = DODGE - 0.5f; rate = SLOWMO; paused = 0; } // to the dodge in bullet time
-    if (key == '+' || key == '=') dim /= 1.1f;
-    if (key == '-' || key == '_') dim *= 1.1f;
+    if (key == '+' || key == '=') dim /= ZOOM;
+    if (key == '-' || key == '_') dim *= ZOOM;
     if (key == 'v') codeVision = !codeVision;
     if (key == 'h') showHelp = !showHelp;
     if (key == 'n') raining = !raining;
     if (key == 'm') { // cinematic on/off, from the top
-        freeCam = freeCam == 3 ? 0 : 3;
-        fov = 55;
+        mode = mode == CINEMA ? ORBIT : CINEMA;
+        fov = LENS;
         t = 0;
         paused = 0;
     }
     if (key == 'f') { // orbit, free, walk
-        freeCam = (freeCam + 1) % 3;
-        fov = 55;
-        if (freeCam == 1) enterFree();
-        if (freeCam == 2) { cx = 0; cz = 9; cy = EYE; cyaw = -5; cpitch = 0; } // side-on to the face-off
+        mode = (mode + 1) % CINEMA; // cinematic is left out of the cycle
+        fov = LENS;
+        if (mode == FREE) enterFree();
+        if (mode == WALK) { cx = 0; cz = 9; cy = EYE; cyaw = -5; cpitch = 0; } // side-on to the face-off
     }
-    if (key == 'r') { azim = AZIM0; elev = ELEV0; dim = DIM0; t = 0; rate = 1; paused = 0; freeCam = 0; fov = 55; }
-    if (key == 'q' || key == 27) exit(0);
+    if (key == 'r') { azim = AZIM0; elev = ELEV0; dim = DIM0; t = 0; rate = 1; paused = 0; mode = ORBIT; fov = LENS; }
+    if (key == 'q' || key == 27) exit(0); // 27 is Esc
     projection(); // zoom or mode changed
 }
 
@@ -405,7 +421,7 @@ static void mouse(int button, int state, int x, int y) {
 // drag: look (free) or orbit
 static void motion(int x, int y) {
     float dx = DRAG*(x - mouseX), dy = DRAG*(y - mouseY);
-    if (freeCam) {
+    if (mode != ORBIT) {
         cyaw += dx;
         cpitch -= dy;
         clampPitch(&cpitch);
@@ -455,7 +471,7 @@ int main(int argc, char **argv) {
     glFogi(GL_FOG_MODE, GL_LINEAR);
     glFogf(GL_FOG_START, 60);
     glFogf(GL_FOG_END, 300); // tall towers still read
-    glFogfv(GL_FOG_COLOR, (GLfloat[]){ 0.56f, 0.67f, 0.56f, 1 });
+    glFogfv(GL_FOG_COLOR, (GLfloat[]){ SKY, 1 });
     glLightfv(GL_LIGHT2, GL_DIFFUSE, bounce);
     noTint();
     for (i = 0; i < NTEX; i++) tex[i] = loadBMP(texFile[i]);

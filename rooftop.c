@@ -25,11 +25,10 @@ static void ledge(void) {
     float r = ROOF, w = WALL;
     float c = 0.05f, top = PARA + 0.1f; // cap overhang, cap top
     float in = r - w/2;                 // railing on the wall middle
-    float brick = 0.8f, street = 40;    // brick size, building height
-    float railH = 1.0f;
+    float brick = 0.8f, railH = 1.0f;   // brick size, railing height
     int i, k, n = 15;                   // gaps between posts per side
     use(BRICK);
-    walls(-r, -street, -r, r, 0, r, brick); // facade down to the street
+    walls(-r, -STREET, -r, r, 0, r, brick); // facade down to the street
     box(-r, 0, -r, r, PARA, -r+w, brick); // parapet, four sides
     box(-r, 0, r-w, r, PARA, r, brick);
     box(-r, 0, -r+w, -r+w, PARA, r-w, brick);

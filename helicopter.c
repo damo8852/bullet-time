@@ -9,14 +9,12 @@
 #define LIFT   1.0f    // lift-off time
 #define ROUND  4.0f    // circle starts
 #define HOME   14.0f   // circle ends, back to the pad
+#define CLIMB  2.2f    // seconds up to cruise
+#define SWING  1.5f    // seconds to turn onto or off the circle
+#define BOB    2.0f    // rise and fall on the circle
+#define BANK   22.0f   // bank at full speed, degrees
 
-// smoothstep 0..1, clamped (no jolt at the ends)
-static float ease(float u) {
-    u = u < 0 ? 0 : u > 1 ? 1 : u;
-    return u*u*(3 - 2*u);
-}
-
-// 0 on the pad, 1 in the air
+// 0 on the pad, 1 in the air (settles half a second before the loop)
 static float aloft(void) {
     return ease(t - LIFT)*ease(LOOP - 0.5f - t);
 }
@@ -29,15 +27,15 @@ static void flight(float *p, float *yaw, float *bank) {
     *bank = 0;
     if (t < ROUND) { // climb fast, drift in toward our roof
         p[0] = PAD_X + (RING - PAD_X)*ease((t - LIFT)/(ROUND - LIFT));
-        p[1] = sit + (CRUISE - sit)*ease((t - LIFT)/2.2f);
+        p[1] = sit + (CRUISE - sit)*ease((t - LIFT)/CLIMB);
     } else if (t < HOME) { // once round, easing in and out, gentle rise and fall
         float s = (t - ROUND)/(HOME - ROUND), a = 2*PI*ease(s), along = -a*180/PI; // nose along the circle
         p[0] = RING*cosf(a);
-        p[1] = CRUISE + 2*sinf(PI*s);
+        p[1] = CRUISE + BOB*sinf(PI*s);
         p[2] = RING*sinf(a);
-        *yaw = -90 + (along + 90)*ease((t - ROUND)/1.5f); // turn into the circle
-        *yaw += (-450 - *yaw)*ease((t - HOME + 1.5f)/1.5f); // and back to the pad (-450 = -90, one turn on)
-        *bank = 22*6*s*(1 - s);                              // centre on its right, harder when faster
+        *yaw = -90 + (along + 90)*ease((t - ROUND)/SWING); // turn into the circle
+        *yaw += (-450 - *yaw)*ease((t - HOME + SWING)/SWING); // and back to the pad (-450 = -90, one turn on)
+        *bank = BANK*6*s*(1 - s); // centre on its right, harder when faster (6s(1-s) is the speed, 1.5 at the middle)
     } else { // out over the pad and down
         float s = (t - HOME)/(LOOP - HOME);
         p[0] = RING + (PAD_X - RING)*ease(s/0.8f);
