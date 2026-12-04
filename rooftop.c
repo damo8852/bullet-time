@@ -1,14 +1,14 @@
-// roof floor, parapet with railings, and the layout of everything on the roof
+// roof floor, parapet and railings, prop layout
 #include "bullet.h"
 
-// tar floor, split into tiles so the lighting varies across it
+// tar floor in tiles (one big quad would light flat, lighting is per vertex)
 static void floorTiles(void) {
     int i, j, n = 30;                 // n by n tiles
-    float e = ROOF - WALL, s = 2*e/n; // floor edge and tile size
-    float rep = 4;                    // texture repeats every 4 metres
+    float e = ROOF - WALL, s = 2*e/n; // edge, tile size
+    float rep = 4;                    // texture every 4 m
     use(ROOFTEX);
-    glNormal3f(0, 1, 0); // floor faces upward
-    glBegin(GL_QUADS); // start the tiles
+    glNormal3f(0, 1, 0);
+    glBegin(GL_QUADS);
     for (i = 0; i < n; i++)
         for (j = 0; j < n; j++) {
             float x = -e + i*s, z = -e + j*s;
@@ -17,25 +17,25 @@ static void floorTiles(void) {
             glTexCoord2f((x+s)/rep, (z+s)/rep); glVertex3f(x+s, 0, z+s);
             glTexCoord2f((x+s)/rep, z/rep);     glVertex3f(x+s, 0, z);
         }
-    glEnd(); // tiles finished
+    glEnd();
 }
 
-// building sides, parapet wall, concrete cap and railing
+// building sides, parapet, cap, railing
 static void ledge(void) {
     float r = ROOF, w = WALL;
-    float c = 0.05f, top = PARA + 0.1f; // cap overhang, and top of the 10 cm cap
-    float in = r - w/2;                 // railing runs along the middle of the wall
-    float brick = 0.8f, street = 40;    // brick texture size, height of the building
-    float railH = 1.0f;                 // railing height above the cap
-    int i, k, n = 15;                   // n gaps between posts on each side
+    float c = 0.05f, top = PARA + 0.1f; // cap overhang, cap top
+    float in = r - w/2;                 // railing on the wall middle
+    float brick = 0.8f, street = 40;    // brick size, building height
+    float railH = 1.0f;
+    int i, k, n = 15;                   // gaps between posts per side
     use(BRICK);
-    walls(-r, -street, -r, r, 0, r, brick); // facade dropping to the street
+    walls(-r, -street, -r, r, 0, r, brick); // facade down to the street
     box(-r, 0, -r, r, PARA, -r+w, brick); // parapet, four sides
     box(-r, 0, r-w, r, PARA, r, brick);
     box(-r, 0, -r+w, -r+w, PARA, r-w, brick);
     box(r-w, 0, -r+w, r, PARA, r-w, brick);
     use(CONCRETE);
-    box(-r-c, PARA, -r-c, r+c, top, -r+w+c, 2); // cap overhangs a little
+    box(-r-c, PARA, -r-c, r+c, top, -r+w+c, 2); // cap
     box(-r-c, PARA, r-w-c, r+c, top, r+c, 2);
     box(-r-c, PARA, -r+w+c, -r+w+c, top, r-w-c, 2);
     box(r-w-c, PARA, -r+w+c, r+c, top, r-w-c, 2);
@@ -43,24 +43,24 @@ static void ledge(void) {
     use(METAL);
     colour(0.5f, 0.5f, 0.55f); // blue-grey steel
     for (k = 0; k < 4; k++) { // one side at a time
-        glPushMatrix(); // save current transform
-        glRotatef(90*k, 0, 1, 0); // turn to this side
+        glPushMatrix();
+        glRotatef(90*k, 0, 1, 0);
         for (i = 0; i <= n; i++) { // posts
-            glPushMatrix(); // save current transform
-            glTranslatef(-in + 2*in*i/n, top, in); // next post along
+            glPushMatrix();
+            glTranslatef(-in + 2*in*i/n, top, in);
             cylinder(0.03f, railH, 8);
-            glPopMatrix(); // restore transform
+            glPopMatrix();
         }
         bar(-in, top + railH/2, in, in, top + railH/2, in, 0.025f); // mid rail
         bar(-in, top + railH, in, in, top + railH, in, 0.035f); // hand rail
-        glPopMatrix(); // restore transform
+        glPopMatrix();
     }
     noTint();
 }
 
-// the whole roof: floor, ledge, and every prop in its place
+// whole roof: floor, ledge, props
 void rooftop(void) {
-    glEnable(GL_STENCIL_TEST); // mark the floor (stencil 1) so shadows land only on it
+    glEnable(GL_STENCIL_TEST); // floor = stencil 1, shadows only land there
     glStencilFunc(GL_ALWAYS, 1, ~0u);
     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     floorTiles();
@@ -69,7 +69,7 @@ void rooftop(void) {
     roofProps();
 }
 
-// everything standing on the roof; also drawn flattened for the shadows
+// everything on the roof, also drawn flattened for shadows
 void roofProps(void) {
     acUnit(-9, -10, 0);
     acUnit(-5.5f, -10, 0);
