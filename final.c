@@ -55,10 +55,10 @@ static float cinema(float *eye, float *at) {
     static const float agentA[] = { -2.2f, 0.9f, 9.6f }, agentB[] = { -1.9f, 1.3f, 9.0f }; // low behind the agent at (-1,8)
     float p[3], u;
     fov = 55; // normal lens unless a shot says otherwise
-    if (t < 2.2f) { // opening: swing round the helicopter as it holds over the roof, rotors chopping
+    if (t < 2.2f) { // opening: swing round the helicopter as it lifts off its pad, rotors chopping
         float a = (60 + 50*t/2.2f)*PI/180;
         heliAt(at);
-        eye[0] = at[0] - 13*cosf(a); eye[1] = at[1] - 1.5f + 0.8f*t; eye[2] = at[2] + 13*sinf(a);
+        eye[0] = at[0] - 13*cosf(a); eye[1] = at[1] + 1.0f + 0.6f*t; eye[2] = at[2] + 13*sinf(a);
         fov = 45;
         return 1;
     }

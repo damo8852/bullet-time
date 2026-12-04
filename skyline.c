@@ -123,6 +123,34 @@ static void panels(float x0, float z0, float x1, float z1, float y0, float y1, f
     glEnd();
 }
 
+// helipad markings on the pad tower's roof: a dark square, a white ring and a white H, lying just above it
+static void helipad(void) {
+    float y = PAD_Y + 0.02f, r0 = 6, r1 = 6.4f;
+    int k, n = 48;
+    plain(1);
+    glNormal3f(0, 1, 0);
+    colour(0.2f, 0.21f, 0.2f); // painted pad
+    glBegin(GL_QUADS);
+    glVertex3f(PAD_X - 8, y - 0.01f, 8); glVertex3f(PAD_X + 8, y - 0.01f, 8);
+    glVertex3f(PAD_X + 8, y - 0.01f, -8); glVertex3f(PAD_X - 8, y - 0.01f, -8);
+    glEnd();
+    colour(0.9f, 0.9f, 0.85f); // white paint
+    glBegin(GL_QUAD_STRIP); // ring
+    for (k = 0; k <= n; k++) {
+        float a = 2*PI*k/n;
+        glVertex3f(PAD_X + r1*cosf(a), y, r1*sinf(a));
+        glVertex3f(PAD_X + r0*cosf(a), y, r0*sinf(a));
+    }
+    glEnd();
+    glBegin(GL_QUADS); // H: two uprights and a bar, read from our roof
+    glVertex3f(PAD_X - 2.0f, y, 3); glVertex3f(PAD_X - 1.4f, y, 3); glVertex3f(PAD_X - 1.4f, y, -3); glVertex3f(PAD_X - 2.0f, y, -3);
+    glVertex3f(PAD_X + 1.4f, y, 3); glVertex3f(PAD_X + 2.0f, y, 3); glVertex3f(PAD_X + 2.0f, y, -3); glVertex3f(PAD_X + 1.4f, y, -3);
+    glVertex3f(PAD_X - 1.4f, y, 0.3f); glVertex3f(PAD_X + 1.4f, y, 0.3f); glVertex3f(PAD_X + 1.4f, y, -0.3f); glVertex3f(PAD_X - 1.4f, y, -0.3f);
+    glEnd();
+    noTint();
+    plain(0);
+}
+
 // glass tower: a pale frame box with a plant room on the roof, clad on all four sides in windows of
 // tinted glass. The glass reflects the sky map (sphere mapping works out where each corner looks, so the
 // reflection slides as the camera moves), is shaded by the lights so the sunny side stands out, and catches
@@ -208,6 +236,13 @@ void skyline(void) {
             float cx = i*BLOCK, cz = j*BLOCK, half = 8 + 7*rnd(), top;
             float d = sqrtf(cx*cx + cz*cz);
             if (i == 0 && j == 0) continue; // our building
+            if (i == 1 && j == 0) { // the helipad tower, low and at a known height: the helicopter lives here
+                use(CONCRETE);
+                colour(0.7f, 0.7f, 0.68f);
+                block(PAD_X - 12, -STREET, -12, PAD_X + 12, PAD_Y, 12, 3);
+                helipad();
+                continue;
+            }
             if (i == -1 && j == -1) { // the easter egg tower, at a known size: egg.c runs the chase on it
                 glassTower(EGG_X - EGG_HALF, EGG_Z - EGG_HALF, EGG_X + EGG_HALF, EGG_Z + EGG_HALF, -STREET, EGG_TOP);
                 continue;

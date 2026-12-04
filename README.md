@@ -29,7 +29,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `water-tower.c` | Water towers on braced stilts |
 | `neo.c` | The jointed figures (fingers, face, boots): the hero in a long coat with collar, lapels and belt, doing the keyframed dodge; the shooter; and the suited agents aiming up at the helicopter |
 | `bullets.c` | Bullets with see-through ripple trails, muzzle flash and light, spent casings |
-| `helicopter.c` | The helicopter hovering off the roof, rotors turning on the scene clock |
+| `helicopter.c` | The helicopter: lifts off its helipad next door, circles the building banking into the turn, lands again each loop |
 | `egg.c` | Easter egg: a rooftop chase on the glass tower to the south-west |
 | `pigeons.c` | A flock of pigeons pecking on the roof and parapet, scattering into the air at the first shot |
 
@@ -66,8 +66,8 @@ the textured, lit rooftop (water towers on braced stilts, AC units with
 spinning fans, vents, parapet with railings, antennas), a city of towers around the roof fading into haze; shadows of the figures and everything on the roof, cast by the key light onto the roof
 (projected flat, kept on the roof and from darkening twice with the stencil buffer);
 a controls panel in the top right corner; orbit, free and first-person walk
-cameras (walking keeps you on the roof at eye height, inside the parapet). A helicopter hovers off the east edge with three agents on the roof firing up at it. Cinematic mode runs an original scripted
-sequence in widescreen: swing round the helicopter, up past an agent's gun at it, crane down out of the city, over the shooter's shoulder, a dolly
+cameras (walking keeps you on the roof at eye height, inside the parapet). A helicopter lifts off a helipad next door and circles the building, with three agents on the roof firing up at it. Cinematic mode runs an original scripted
+sequence in widescreen: swing round the helicopter lifting off, up past an agent's gun at it, crane down out of the city, over the shooter's shoulder, a dolly
 zoom on the hero's face, the clock slamming to a crawl as the gun fires while the camera
 makes a full circle of the dodge (green tint, a jolt on each shot), riding alongside a
 bullet, a low shot by the casings, and a pull-away.
