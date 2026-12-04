@@ -30,6 +30,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `neo.c` | The jointed figures (fingers, face, boots): the hero in a long coat with collar, lapels and belt, doing the keyframed dodge; the shooter; and the suited agents aiming up at the helicopter |
 | `bullets.c` | Bullets with see-through ripple trails, muzzle flash and light, spent casings |
 | `helicopter.c` | The helicopter hovering off the roof, rotors turning on the scene clock |
+| `egg.c` | Easter egg: a rooftop chase on the glass tower to the south-west |
 
 ## Controls
 
@@ -43,7 +44,7 @@ The textures (`*.bmp`) must be next to `final`. `code.bmp` is a sheet of made-up
 | `n`           | Rain on / off                   |
 | `h`           | Show / hide the controls panel (top right) |
 | `m`           | Cinematic mode on / off: scripted camera shots with their own speeds |
-| `f`           | Next camera: orbit, free, walk  |
+| `f`           | Next camera: orbit, free (flies where you look), walk |
 | Arrow keys    | Orbit the view (free/walk: look) |
 | Mouse drag    | Orbit the view (free: look)     |
 | `+` / `-`     | Zoom in / out (orbit)           |

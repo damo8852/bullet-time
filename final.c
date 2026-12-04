@@ -22,7 +22,8 @@ GLuint tex[NTEX];
 
 // camera speeds
 #define TURN 90      // arrow keys turn this many degrees per second
-#define WALK 3       // free camera moves this many metres per second
+#define WALK 3       // walk camera moves this many metres per second
+#define FLY  10      // free camera flies this many metres per second
 #define DRAG 0.3f    // mouse drag turns this many degrees per pixel
 #define MAXPITCH 85  // never look straight up or down: gluLookAt breaks along the up vector
 #define EYE 1.7f     // walking eye height
@@ -170,7 +171,7 @@ static void help(int w, int h) {
         { "n", "rain" },
         { "f", "camera: orbit, free, walk" },
         { "arrows, drag", "look / orbit" },
-        { "w a s d", "move (free, walk)" },
+        { "w a s d", "move (free: fly where you look)" },
         { "e  c", "rise / sink (free)" },
         { "+  -", "zoom (orbit)" },
         { "r   q", "reset, quit" },
@@ -284,6 +285,7 @@ static void draw(void) {
     skyline();
     rooftop();
     people();
+    easterEgg();
     helicopter();
     shadows();
     shots(); // see-through, so last
@@ -323,25 +325,34 @@ static void idle(void) {
     if (t >= LOOP) t -= LOOP; // run round and round, both ways
     if (t < 0) t += LOOP;
     lastMs = ms;
-    if (freeCam) { // arrows look, WASD walk, E/C rise and sink
-        float y = cyaw*PI/180, step = WALK*dt; // metres to move this frame
+    if (freeCam) { // arrows look, WASD move (flying: forward goes where you look), E/C rise and sink
+        float y = cyaw*PI/180, p = cpitch*PI/180, step = (freeCam == 1 ? FLY : WALK)*dt; // metres this frame
         float fw = held['w'] - held['s'], side = held['d'] - held['a'], up = held['e'] - held['c'];
+        float flat = freeCam == 1 ? cosf(p) : 1, nx, ny, nz; // walking stays level whatever the pitch
         cyaw += lr*turn;
         cpitch += ud*turn;
         clampPitch(&cpitch);
-        cx += step*(fw*sinf(y) + side*cosf(y)); // forward and sideways along the heading
-        cz += step*(-fw*cosf(y) + side*sinf(y));
-        cy += step*up;
+        nx = cx + step*(fw*flat*sinf(y) + side*cosf(y)); // forward and sideways along the heading
+        nz = cz + step*(-fw*flat*cosf(y) + side*sinf(y));
+        ny = cy + step*(up + (freeCam == 1 ? fw*sinf(p) : 0));
         if (freeCam == 2) { // walking: feet on the roof, kept inside the parapet
-            // ponytail: walks through the water towers and AC units; add per-object boxes if it matters
-            cy = EYE;
-            cx = cx > EDGE ? EDGE : cx < -EDGE ? -EDGE : cx;
-            cz = cz > EDGE ? EDGE : cz < -EDGE ? -EDGE : cz;
+            ny = EYE;
+            nx = nx > EDGE ? EDGE : nx < -EDGE ? -EDGE : nx;
+            nz = nz > EDGE ? EDGE : nz < -EDGE ? -EDGE : nz;
         }
+        // slide along walls: take each part of the move only if it keeps the camera out of things
+        if (!solid(nx, cy, cz)) cx = nx;
+        if (!solid(cx, ny, cz)) cy = ny;
+        if (!solid(cx, cy, nz)) cz = nz;
     } else { // arrows orbit
+        static float okA = AZIM0, okE = ELEV0, okD = DIM0; // last orbit that was clear of everything
+        float a, e, d;
         azim += lr*turn;
         elev += ud*turn;
         clampPitch(&elev);
+        a = azim*PI/180; e = elev*PI/180; d = 2*dim; // keys, drag and zoom all land here: undo any that went inside
+        if (solid(d*cosf(e)*sinf(a), d*sinf(e), d*cosf(e)*cosf(a))) { azim = okA; elev = okE; dim = okD; }
+        else { okA = azim; okE = elev; okD = dim; }
     }
     glutPostRedisplay(); // ask for a redraw
 }
