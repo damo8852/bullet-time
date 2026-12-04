@@ -90,3 +90,6 @@ void helicopter(void);
 #define EGG_HALF 12.0f  // half its width
 #define EGG_TOP  18.0f  // its roof, above ours
 void easterEgg(void);
+
+// pigeons.c: a flock on the roof that takes off at the first shot
+void pigeons(void);
